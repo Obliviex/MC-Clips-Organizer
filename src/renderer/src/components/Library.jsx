@@ -224,10 +224,11 @@ function DropZone({ type, label, onFiles, onAsset, hero = false }) {
         e.preventDefault()
         setOver(false)
         const assetId = e.dataTransfer.getData('application/x-mc-asset')
-        if (assetId) {
+        if (assetId && type) {
           onAsset?.(Number(assetId), type)
           return
         }
+        if (assetId) return
         const paths = [...e.dataTransfer.files]
           .map((f) => window.api.getPathForFile(f))
           .filter(Boolean)
@@ -243,7 +244,7 @@ function DropZone({ type, label, onFiles, onAsset, hero = false }) {
 
 /* ---------- section ---------- */
 
-function Section({ type, assets, tagMap, defaultOpen = true, onFiles, onAsset, onOpen, onChanged }) {
+function Section({ type, assets, tagMap, defaultOpen = false, onFiles, onAsset, onOpen, onChanged }) {
   const [open, setOpen] = useState(defaultOpen)
   const meta = TYPE_META[type]
   const items = assets.filter((a) => a.type === type)
@@ -446,7 +447,6 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
           type={single}
           assets={assets}
           tagMap={tagMap}
-          defaultOpen
           onFiles={handleFiles}
           onAsset={handleAssetDrop}
           onOpen={openAsset}
@@ -460,9 +460,17 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h2>Library</h2>
-        <p>Your local media, organized by type. Drag files onto a section or card onto another section to recategorize.</p>
+      <div className="library-hero">
+        <div className="page-head">
+          <h2>Library</h2>
+          <p>Your local media, organized by type. Expand a section to browse, or drag files onto the square to add them.</p>
+        </div>
+        <DropZone
+          type={null}
+          label="Media"
+          hero
+          onFiles={handleFiles}
+        />
       </div>
       {SECTIONS.map((s) => (
         <Section
