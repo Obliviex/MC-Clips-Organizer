@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronDown, Film, Image as ImageIcon, Music, AudioLines, Package,
-  Play, Pause, FolderOpen, MousePointerClick, HardDrive, X
+  Play, Pause, FolderOpen, MousePointerClick, HardDrive, X, Trash2
 } from 'lucide-react'
 import { TagChips, EmptyState, Waveform, IconBtn } from './ui.jsx'
 
@@ -28,10 +28,30 @@ function formatSize(bytes) {
 
 /* ---------- cards ---------- */
 
-function CardShell({ asset, children, onOpen, tagMap }) {
+function DeleteBadge({ onDelete }) {
+  return (
+    <button
+      className="card-delete"
+      title="Remove from library (file stays on disk)"
+      aria-label="Delete asset"
+      onClick={(e) => {
+        e.stopPropagation()
+        onDelete?.()
+      }}
+    >
+      <Trash2 size={13} />
+    </button>
+  )
+}
+
+function MissingBadge() {
+  return <span className="missing-badge">missing file</span>
+}
+
+function CardShell({ asset, children, onOpen, onDelete, tagMap }) {
   return (
     <motion.div
-      className="asset-card glass"
+      className={`asset-card glass${asset.available === false ? ' missing' : ''}`}
       layout
       initial={{ opacity: 0, y: 18, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -46,6 +66,8 @@ function CardShell({ asset, children, onOpen, tagMap }) {
       <button className="asset-open" onClick={onOpen} aria-label={`Open ${asset.filename}`}>
         {children}
       </button>
+      {asset.available === false && <MissingBadge />}
+      <DeleteBadge onDelete={onDelete} />
       <div className="asset-meta">
         <span className="asset-name" title={asset.filename}>{asset.filename}</span>
         <TagChips names={tagMap[asset.id] || []} />
@@ -57,11 +79,12 @@ function CardShell({ asset, children, onOpen, tagMap }) {
   )
 }
 
-function ClipCard({ asset, onOpen, tagMap }) {
+function ClipCard({ asset, onOpen, onDelete, tagMap }) {
   const [hover, setHover] = useState(false)
+  const [imgErr, setImgErr] = useState(false)
   const videoRef = useRef(null)
   return (
-    <CardShell asset={asset} onOpen={onOpen} tagMap={tagMap}>
+    <CardShell asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap}>
       <div
         className="thumb-frame"
         onMouseEnter={() => {
@@ -74,7 +97,15 @@ function ClipCard({ asset, onOpen, tagMap }) {
           if (v) { v.pause(); v.currentTime = 0 }
         }}
       >
-        <img src={mediaUrl(asset.id, 'thumb')} alt="" loading="lazy" draggable={false} />
+        {!imgErr && (
+          <img
+            src={mediaUrl(asset.id, 'thumb')}
+            alt=""
+            loading="lazy"
+            draggable={false}
+            onError={() => setImgErr(true)}
+          />
+        )}
         <video
           ref={videoRef}
           src={mediaUrl(asset.id)}
@@ -95,22 +126,34 @@ function ClipCard({ asset, onOpen, tagMap }) {
   )
 }
 
-function ThumbCard({ asset, onOpen, tagMap }) {
+function ThumbCard({ asset, onOpen, onDelete, tagMap }) {
+  const [imgErr, setImgErr] = useState(false)
   return (
-    <CardShell asset={asset} onOpen={onOpen} tagMap={tagMap}>
+    <CardShell asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap}>
       <div className="thumb-frame image">
-        <img src={mediaUrl(asset.id)} alt={asset.filename} loading="lazy" draggable={false} />
+        {!imgErr ? (
+          <img
+            src={mediaUrl(asset.id)}
+            alt={asset.filename}
+            loading="lazy"
+            draggable={false}
+            onError={() => setImgErr(true)}
+          />
+        ) : (
+          <div className="thumb-broken"><ImageIcon size={22} /></div>
+        )}
       </div>
     </CardShell>
   )
 }
 
-function AudioCard({ asset, tagMap }) {
+function AudioCard({ asset, onDelete, tagMap }) {
   const [playing, setPlaying] = useState(false)
+  const [missing, setMissing] = useState(asset.available === false)
   const audioRef = useRef(null)
   return (
     <motion.div
-      className="asset-card glass audio-card"
+      className={`asset-card glass audio-card${asset.available === false ? ' missing' : ''}`}
       layout
       initial={{ opacity: 0, y: 18, scale: 0.96 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -141,8 +184,11 @@ function AudioCard({ asset, tagMap }) {
           onPlay={() => setPlaying(true)}
           onPause={() => setPlaying(false)}
           onEnded={() => setPlaying(false)}
+          onError={() => setMissing(true)}
         />
       </div>
+      {asset.available === false && <MissingBadge />}
+      <DeleteBadge onDelete={onDelete} />
       <div className="asset-meta">
         <span className="asset-name" title={asset.filename}>{asset.filename}</span>
         <TagChips names={tagMap[asset.id] || []} />
@@ -154,10 +200,10 @@ function AudioCard({ asset, tagMap }) {
   )
 }
 
-function AssetCard({ asset, onOpen, tagMap }) {
-  if (asset.type === 'clip') return <ClipCard asset={asset} onOpen={onOpen} tagMap={tagMap} />
-  if (asset.type === 'thumbnail') return <ThumbCard asset={asset} onOpen={onOpen} tagMap={tagMap} />
-  return <AudioCard asset={asset} tagMap={tagMap} />
+function AssetCard({ asset, onOpen, onDelete, tagMap }) {
+  if (asset.type === 'clip') return <ClipCard asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap} />
+  if (asset.type === 'thumbnail') return <ThumbCard asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap} />
+  return <AudioCard asset={asset} onDelete={onDelete} tagMap={tagMap} />
 }
 
 /* ---------- drop zone ---------- */
@@ -247,6 +293,10 @@ function Section({ type, assets, tagMap, defaultOpen = true, onFiles, onAsset, o
                       asset={a}
                       tagMap={tagMap}
                       onOpen={() => onOpen(a)}
+                      onDelete={async () => {
+                        await window.api.deleteAssets([a.id])
+                        onChanged?.()
+                      }}
                     />
                   ))}
                 </AnimatePresence>
@@ -261,8 +311,14 @@ function Section({ type, assets, tagMap, defaultOpen = true, onFiles, onAsset, o
 
 /* ---------- viewers ---------- */
 
-export function AssetModal({ asset, onClose }) {
+export function AssetModal({ asset, onClose, onDeleted }) {
+  const [err, setErr] = useState(false)
   if (!asset) return null
+  const remove = async () => {
+    await window.api.deleteAssets([asset.id])
+    onDeleted?.()
+    onClose()
+  }
   return (
     <motion.div
       className="modal-backdrop"
@@ -281,22 +337,40 @@ export function AssetModal({ asset, onClose }) {
       >
         <div className="modal-head">
           <span className="asset-name">{asset.filename}</span>
-          <IconBtn icon={X} onClick={onClose} label="Close" />
+          <div className="modal-actions">
+            <button className="glass-btn small danger" onClick={remove}>
+              <Trash2 size={13} /> Delete
+            </button>
+            <IconBtn icon={X} onClick={onClose} label="Close" />
+          </div>
         </div>
-        <video
-          className="modal-video"
-          src={mediaUrl(asset.id)}
-          controls
-          autoPlay
-          playsInline
-        />
+        {err ? (
+          <div className="modal-error">
+            This file can't be played — it may be missing or in an unsupported format.
+          </div>
+        ) : (
+          <video
+            className="modal-video"
+            src={mediaUrl(asset.id, 'play')}
+            controls
+            autoPlay
+            playsInline
+            onError={() => setErr(true)}
+          />
+        )}
       </motion.div>
     </motion.div>
   )
 }
 
-export function Lightbox({ asset, onClose }) {
+export function Lightbox({ asset, onClose, onDeleted }) {
+  const [err, setErr] = useState(false)
   if (!asset) return null
+  const remove = async () => {
+    await window.api.deleteAssets([asset.id])
+    onDeleted?.()
+    onClose()
+  }
   return (
     <motion.div
       className="modal-backdrop"
@@ -313,10 +387,19 @@ export function Lightbox({ asset, onClose }) {
         transition={{ duration: 0.25, ease: EASE }}
         onClick={(e) => e.stopPropagation()}
       >
-        <img src={mediaUrl(asset.id)} alt={asset.filename} />
+        {err ? (
+          <div className="modal-error">This image can't be loaded — the file may be missing.</div>
+        ) : (
+          <img src={mediaUrl(asset.id)} alt={asset.filename} onError={() => setErr(true)} />
+        )}
         <div className="modal-head lightbox-head">
           <span className="asset-name">{asset.filename}</span>
-          <IconBtn icon={X} onClick={onClose} label="Close" />
+          <div className="modal-actions">
+            <button className="glass-btn small danger" onClick={remove}>
+              <Trash2 size={13} /> Delete
+            </button>
+            <IconBtn icon={X} onClick={onClose} label="Close" />
+          </div>
         </div>
       </motion.div>
     </motion.div>

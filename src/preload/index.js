@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('api', {
   addFiles: (paths) => ipcRenderer.invoke('hub:add-files', paths),
   listAssets: (type) => ipcRenderer.invoke('hub:list-assets', type),
   setAssetType: (id, type) => ipcRenderer.invoke('hub:set-asset-type', id, type),
+  deleteAssets: (ids) => ipcRenderer.invoke('hub:delete-assets', ids),
   listAssetTags: () => ipcRenderer.invoke('hub:list-asset-tags'),
   listTags: () => ipcRenderer.invoke('hub:list-tags'),
   search: (q) => ipcRenderer.invoke('hub:search', q),

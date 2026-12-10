@@ -59,6 +59,36 @@ function fileResponse(filePath, req) {
 }
 
 const pendingThumbs = new Map()
+const pendingPlay = new Map()
+
+// Containers Chromium can play directly.
+const DIRECT_EXT = new Set(['.mp4', '.m4v', '.mov', '.webm'])
+
+// Remux unsupported containers (mkv/avi/wmv/ts/flv...) to a cached mp4.
+// Stream copy only — fast, no re-encode.
+function ensurePlaybackCopy(db, cacheDir, assetId) {
+  const asset = db.prepare('SELECT path FROM assets WHERE id = ?').get(assetId)
+  if (!asset || !fs.existsSync(asset.path)) return Promise.resolve(null)
+  const ext = path.extname(asset.path).toLowerCase()
+  if (DIRECT_EXT.has(ext)) return Promise.resolve(asset.path)
+
+  const out = path.join(cacheDir, `play-${assetId}.mp4`)
+  if (fs.existsSync(out) && fs.statSync(out).size > 0) return Promise.resolve(out)
+  if (pendingPlay.has(assetId)) return pendingPlay.get(assetId)
+
+  const p = new Promise((resolve) => {
+    execFile(
+      'ffmpeg',
+      ['-y', '-i', asset.path, '-c', 'copy', '-movflags', '+faststart', out],
+      { timeout: 300000 },
+      (err) => {
+        resolve(!err && fs.existsSync(out) && fs.statSync(out).size > 0 ? out : null)
+      }
+    )
+  }).finally(() => pendingPlay.delete(assetId))
+  pendingPlay.set(assetId, p)
+  return p
+}
 
 function ensureThumb(db, thumbsDir, assetId) {
   const out = path.join(thumbsDir, `asset-${assetId}.jpg`)
@@ -81,6 +111,8 @@ function ensureThumb(db, thumbsDir, assetId) {
 
 export function registerMediaProtocol(db, thumbsDir) {
   fs.mkdirSync(thumbsDir, { recursive: true })
+  const playDir = path.join(path.dirname(thumbsDir), 'playback')
+  fs.mkdirSync(playDir, { recursive: true })
 
   protocol.handle('media', async (req) => {
     try {
@@ -92,6 +124,12 @@ export function registerMediaProtocol(db, thumbsDir) {
 
       const asset = db.prepare('SELECT * FROM assets WHERE id = ?').get(id)
       if (!asset) return new Response('not found', { status: 404 })
+
+      if (kind === 'play') {
+        const file = await ensurePlaybackCopy(db, playDir, id)
+        if (!file) return new Response('transcode failed', { status: 422 })
+        return fileResponse(file, req)
+      }
 
       if (kind === 'asset') {
         if (!fs.existsSync(asset.path)) return new Response('missing file', { status: 404 })
@@ -111,6 +149,7 @@ export function registerMediaProtocol(db, thumbsDir) {
 
       return new Response('not found', { status: 404 })
     } catch (e) {
+      console.error('[media]', req.url, e)
       return new Response(String(e), { status: 500 })
     }
   })

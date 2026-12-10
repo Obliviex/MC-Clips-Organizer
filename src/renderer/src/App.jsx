@@ -116,10 +116,10 @@ export default function App() {
 
       <AnimatePresence>
         {viewer?.kind === 'video' && (
-          <AssetModal asset={viewer.asset} onClose={() => setViewer(null)} />
+          <AssetModal asset={viewer.asset} onClose={() => setViewer(null)} onDeleted={refresh} />
         )}
         {viewer?.kind === 'image' && (
-          <Lightbox asset={viewer.asset} onClose={() => setViewer(null)} />
+          <Lightbox asset={viewer.asset} onClose={() => setViewer(null)} onDeleted={refresh} />
         )}
       </AnimatePresence>
     </div>

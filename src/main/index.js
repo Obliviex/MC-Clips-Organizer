@@ -69,12 +69,21 @@ function registerIpc() {
   })
 
   ipcMain.handle('hub:list-assets', (_e, type) => {
-    if (type && ASSET_TYPES.includes(type)) {
-      return db
-        .prepare('SELECT * FROM assets WHERE type = ? ORDER BY created_at DESC')
-        .all(type)
-    }
-    return db.prepare('SELECT * FROM assets ORDER BY created_at DESC').all()
+    const rows = type && ASSET_TYPES.includes(type)
+      ? db.prepare('SELECT * FROM assets WHERE type = ? ORDER BY created_at DESC').all(type)
+      : db.prepare('SELECT * FROM assets ORDER BY created_at DESC').all()
+    // flag rows whose file no longer exists on disk
+    for (const r of rows) r.available = fs.existsSync(r.path)
+    return rows
+  })
+
+  // Removes rows from the library only — original files are never touched.
+  ipcMain.handle('hub:delete-assets', (_e, ids) => {
+    if (!Array.isArray(ids) || !ids.length) return 0
+    const stmt = db.prepare('DELETE FROM assets WHERE id = ?')
+    let n = 0
+    for (const id of ids) n += stmt.run(Number(id)).changes
+    return n
   })
 
   ipcMain.handle('hub:set-asset-type', (_e, id, type) => {
