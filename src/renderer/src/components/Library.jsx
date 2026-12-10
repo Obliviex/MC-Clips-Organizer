@@ -208,11 +208,11 @@ function AssetCard({ asset, onOpen, onDelete, tagMap }) {
 
 /* ---------- drop zone ---------- */
 
-function DropZone({ type, label, onFiles, onAsset }) {
+function DropZone({ type, label, onFiles, onAsset, hero = false }) {
   const [over, setOver] = useState(false)
   return (
     <div
-      className={`dropzone${over ? ' over' : ''}`}
+      className={`dropzone${over ? ' over' : ''}${hero ? ' hero' : ''}`}
       onDragOver={(e) => {
         if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('application/x-mc-asset')) {
           e.preventDefault()
@@ -234,8 +234,9 @@ function DropZone({ type, label, onFiles, onAsset }) {
         if (paths.length) onFiles?.(paths)
       }}
     >
-      <HardDrive size={16} />
-      <span>Drop {label.toLowerCase()} here</span>
+      <HardDrive size={hero ? 26 : 16} />
+      <span>{hero ? `Drop ${label.toLowerCase()} here` : `Drop ${label.toLowerCase()} here`}</span>
+      {hero && <span className="dropzone-sub">or drag existing assets onto a section to recategorize</span>}
     </div>
   )
 }
@@ -434,6 +435,13 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
     const items = assets.filter((a) => a.type === single)
     return (
       <div className="page">
+        <DropZone
+          type={single}
+          label={meta.label}
+          hero
+          onFiles={handleFiles}
+          onAsset={(id, targetType) => handleAssetDrop(id, targetType, onChanged)}
+        />
         <Section
           type={single}
           assets={assets}
