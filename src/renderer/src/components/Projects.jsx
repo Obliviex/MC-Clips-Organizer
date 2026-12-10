@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Plus, FolderKanban, Film, Image as ImageIcon, Music, Trash2 } from 'lucide-react'
 import { EmptyState, IconBtn } from './ui.jsx'
+import DropSquare from './DropSquare.jsx'
 import { mediaUrl } from './Library.jsx'
 
 const EASE = [0.22, 1, 0.36, 1]
@@ -12,7 +13,6 @@ export default function Projects({ onChanged }) {
   const [projects, setProjects] = useState([])
   const [activeId, setActiveId] = useState(null)
   const [items, setItems] = useState([])
-  const [dragOver, setDragOver] = useState(false)
 
   const load = async () => {
     const list = await window.api.listProjects()
@@ -107,33 +107,14 @@ export default function Projects({ onChanged }) {
                 />
               </div>
 
-              <div
-                className={`project-drop${dragOver ? ' over' : ''}`}
-                onDragOver={(e) => {
-                  if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('application/x-mc-asset')) {
-                    e.preventDefault()
-                    setDragOver(true)
-                  }
+              <DropSquare
+                onFiles={attachPaths}
+                onAsset={async (assetId) => {
+                  await window.api.attachProject(activeId, assetId)
+                  setItems(await window.api.projectAssets(activeId))
+                  load()
                 }}
-                onDragLeave={() => setDragOver(false)}
-                onDrop={async (e) => {
-                  e.preventDefault()
-                  setDragOver(false)
-                  const assetId = e.dataTransfer.getData('application/x-mc-asset')
-                  if (assetId) {
-                    await window.api.attachProject(activeId, Number(assetId))
-                    setItems(await window.api.projectAssets(activeId))
-                    load()
-                    return
-                  }
-                  const paths = [...e.dataTransfer.files]
-                    .map((f) => window.api.getPathForFile(f))
-                    .filter(Boolean)
-                  attachPaths(paths)
-                }}
-              >
-                Drop assets or files to add to this project
-              </div>
+              />
 
               <div className="project-grid">
                 <AnimatePresence mode="popLayout">

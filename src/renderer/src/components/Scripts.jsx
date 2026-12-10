@@ -4,6 +4,7 @@ import {
   Plus, Trash2, FileText, Clock, Type, Paperclip, X, Film, Image as ImageIcon
 } from 'lucide-react'
 import { EmptyState, IconBtn } from './ui.jsx'
+import DropSquare from './DropSquare.jsx'
 
 const EASE = [0.22, 1, 0.36, 1]
 
@@ -18,7 +19,6 @@ export default function Scripts({ assets }) {
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [attached, setAttached] = useState([])
-  const [dragOver, setDragOver] = useState(false)
   const saveTimer = useRef(null)
 
   const load = async () => {
@@ -167,25 +167,8 @@ export default function Scripts({ assets }) {
                   ))}
                   {attached.length === 0 && <span className="attach-empty">Drop clips or thumbnails here</span>}
                 </div>
-                <div
-                  className={`attach-drop${dragOver ? ' over' : ''}`}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setDragOver(true)
-                  }}
-                  onDragLeave={() => setDragOver(false)}
-                  onDrop={async (e) => {
-                    e.preventDefault()
-                    setDragOver(false)
-                    const assetId = e.dataTransfer.getData('application/x-mc-asset')
-                    if (assetId) return attachAssetId(Number(assetId))
-                    const paths = [...e.dataTransfer.files]
-                      .map((f) => window.api.getPathForFile(f))
-                      .filter(Boolean)
-                    attachPaths(paths)
-                  }}
-                >
-                  <Paperclip size={14} /> Drop files or drag assets from the library
+                <div className="attach-square">
+                  <DropSquare onFiles={attachPaths} onAsset={attachAssetId} />
                 </div>
               </div>
             </>

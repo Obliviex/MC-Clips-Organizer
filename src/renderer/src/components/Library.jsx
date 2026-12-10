@@ -2,9 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import {
   ChevronDown, Film, Image as ImageIcon, Music, AudioLines, Package,
-  Play, Pause, FolderOpen, MousePointerClick, HardDrive, X, Trash2
+  Play, Pause, FolderOpen, MousePointerClick, X, Trash2
 } from 'lucide-react'
 import { TagChips, EmptyState, Waveform, IconBtn } from './ui.jsx'
+import DropSquare from './DropSquare.jsx'
 
 export const mediaUrl = (id, kind = 'asset') => `media://localhost/${kind}/${id}`
 
@@ -206,46 +207,10 @@ function AssetCard({ asset, onOpen, onDelete, tagMap }) {
   return <AudioCard asset={asset} onDelete={onDelete} tagMap={tagMap} />
 }
 
-/* ---------- drop zone ---------- */
-
-function DropZone({ type, label, onFiles, onAsset, hero = false }) {
-  const [over, setOver] = useState(false)
-  return (
-    <div
-      className={`dropzone${over ? ' over' : ''}${hero ? ' hero' : ''}`}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files') || e.dataTransfer.types.includes('application/x-mc-asset')) {
-          e.preventDefault()
-          setOver(true)
-        }
-      }}
-      onDragLeave={() => setOver(false)}
-      onDrop={async (e) => {
-        e.preventDefault()
-        setOver(false)
-        const assetId = e.dataTransfer.getData('application/x-mc-asset')
-        if (assetId && type) {
-          onAsset?.(Number(assetId), type)
-          return
-        }
-        if (assetId) return
-        const paths = [...e.dataTransfer.files]
-          .map((f) => window.api.getPathForFile(f))
-          .filter(Boolean)
-        if (paths.length) onFiles?.(paths)
-      }}
-    >
-      <HardDrive size={hero ? 26 : 16} />
-      <span>{hero ? `Drop ${label.toLowerCase()} here` : `Drop ${label.toLowerCase()} here`}</span>
-      {hero && <span className="dropzone-sub">or drag existing assets onto a section to recategorize</span>}
-    </div>
-  )
-}
-
 /* ---------- section ---------- */
 
-function Section({ type, assets, tagMap, defaultOpen = false, onFiles, onAsset, onOpen, onChanged }) {
-  const [open, setOpen] = useState(defaultOpen)
+function Section({ type, assets, tagMap, onOpen, onChanged }) {
+  const [open, setOpen] = useState(false)
   const meta = TYPE_META[type]
   const items = assets.filter((a) => a.type === type)
   const Icon = meta.icon
@@ -274,17 +239,11 @@ function Section({ type, assets, tagMap, defaultOpen = false, onFiles, onAsset, 
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.35, ease: EASE }}
           >
-            <DropZone
-              type={type}
-              label={meta.label}
-              onFiles={onFiles}
-              onAsset={(id, targetType) => onAsset(id, targetType, onChanged)}
-            />
             {items.length === 0 ? (
               <EmptyState
                 icon={Icon}
                 title={`No ${meta.label.toLowerCase()} yet`}
-                sub="Drag files here or use Add Folder."
+                sub="Use the drop square or Add Folder."
               />
             ) : (
               <motion.div className="asset-grid" layout>
@@ -418,12 +377,11 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
     onChanged?.()
   }
 
-  const handleAssetDrop = async (id, targetType, refresh) => {
+  // Type pages only accept assets already of that type — mismatches are ignored.
+  const handleAssetDrop = async (id, targetType) => {
     const asset = assets.find((a) => a.id === id)
-    if (asset && asset.type !== targetType) {
-      await window.api.setAssetType(id, targetType)
-    }
-    refresh?.()
+    if (asset && asset.type !== targetType) return
+    onChanged?.()
   }
 
   const openAsset = (a) => {
@@ -436,23 +394,18 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
     const items = assets.filter((a) => a.type === single)
     return (
       <div className="page">
-        <DropZone
-          type={single}
-          label={meta.label}
-          hero
+        <DropSquare
+          acceptType={single}
           onFiles={handleFiles}
-          onAsset={(id, targetType) => handleAssetDrop(id, targetType, onChanged)}
+          onAsset={(id) => handleAssetDrop(id, single)}
         />
         <Section
           type={single}
           assets={assets}
           tagMap={tagMap}
-          onFiles={handleFiles}
-          onAsset={handleAssetDrop}
           onOpen={openAsset}
           onChanged={onChanged}
         />
-        {items.length === 0 && null}
         <p className="page-hint"><MousePointerClick size={13} /> {meta.label} — {items.length} item(s)</p>
       </div>
     )
@@ -460,26 +413,17 @@ export default function Library({ page, assets, tagMap, onChanged, openViewer })
 
   return (
     <div className="page">
-      <div className="library-hero">
-        <div className="page-head">
-          <h2>Library</h2>
-          <p>Your local media, organized by type. Expand a section to browse, or drag files onto the square to add them.</p>
-        </div>
-        <DropZone
-          type={null}
-          label="Media"
-          hero
-          onFiles={handleFiles}
-        />
+      <div className="page-head">
+        <h2>Library</h2>
+        <p>Your local media, organized by type. Expand a section to browse.</p>
       </div>
+      <DropSquare onFiles={handleFiles} />
       {SECTIONS.map((s) => (
         <Section
           key={s.type}
           type={s.type}
           assets={assets}
           tagMap={tagMap}
-          onFiles={handleFiles}
-          onAsset={handleAssetDrop}
           onOpen={openAsset}
           onChanged={onChanged}
         />
