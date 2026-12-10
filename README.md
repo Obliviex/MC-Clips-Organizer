@@ -62,9 +62,21 @@ scripts/
 
 | Method | Description |
 |---|---|
-| `pickFolder()` | Native folder picker dialog → returns path or `null` |
-| `scanFolder(path)` | Recursively scan a folder, insert new files, skip existing |
-| `listAssets(type?)` | List assets, optionally filtered by type |
+| `pickFolder()` / `scanFolder(path)` | Native folder picker + recursive scan (read-only) |
+| `addFiles(paths)` | Ingest dropped files without moving originals |
+| `listAssets(type?)` / `setAssetType(id, type)` | List/filter assets, recategorize via drag & drop |
+| `listAssetTags()` / `listTags()` | Tag chips |
+| `search(q)` | Global search across assets and scripts |
+| `listScripts` / `createScript` / `updateScript` / `deleteScript` | Script CRUD (autosaved) |
+| `scriptAssets` / `attachAsset` / `detachAsset` | Script ↔ media attachments |
+| `listProjects` / `createProject` / `projectAssets` / `attachProject` / `detachProject` | Project grouping |
+| `getPathForFile(file)` | Resolve dropped `File` → absolute path |
+| `minimize` / `toggleMaximize` / `close` / `isMaximized` | Frameless window controls |
+
+Media is streamed to the renderer over a custom `media://` protocol
+(`media://localhost/asset/<id>`, `media://localhost/thumb/<id>`) with
+HTTP Range support for video seeking. Clip thumbnails are generated
+lazily with ffmpeg into `userData/cache/thumbs/`.
 
 ### Database schema
 

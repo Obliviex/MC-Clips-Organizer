@@ -41,6 +41,18 @@ CREATE TABLE IF NOT EXISTS music_meta (
   credit_text TEXT,
   needs_credit INTEGER NOT NULL DEFAULT 0
 );
+CREATE TABLE IF NOT EXISTS scripts (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  body TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  project_id INTEGER REFERENCES projects(id) ON DELETE SET NULL
+);
+CREATE TABLE IF NOT EXISTS script_assets (
+  script_id INTEGER NOT NULL REFERENCES scripts(id) ON DELETE CASCADE,
+  asset_id INTEGER NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+  PRIMARY KEY (script_id, asset_id)
+);
 `
 
 export function getDbPath() {

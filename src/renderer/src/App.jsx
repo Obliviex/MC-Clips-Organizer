@@ -1,77 +1,127 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { motion, AnimatePresence } from 'framer-motion'
+import { FolderPlus, Film } from 'lucide-react'
+import Background from './components/Background.jsx'
+import Sidebar, { TitleBar } from './components/Chrome.jsx'
+import Library, { AssetModal, Lightbox } from './components/Library.jsx'
+import Scripts from './components/Scripts.jsx'
+import Projects from './components/Projects.jsx'
+import CommandPalette from './components/CommandPalette.jsx'
+import { EmptyState } from './components/ui.jsx'
 
-const TYPES = ['all', 'clip', 'thumbnail', 'music', 'sfx', 'audio']
-
-function formatDuration(d) {
-  if (d == null) return '—'
-  const m = Math.floor(d / 60)
-  const s = Math.round(d % 60)
-  return `${m}:${String(s).padStart(2, '0')}`
-}
+const EASE = [0.22, 1, 0.36, 1]
 
 export default function App() {
+  const [page, setPage] = useState('library')
   const [assets, setAssets] = useState([])
-  const [filter, setFilter] = useState('all')
+  const [tagLinks, setTagLinks] = useState([])
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [viewer, setViewer] = useState(null) // { kind: 'video'|'image', asset }
   const [status, setStatus] = useState('')
 
-  async function refresh() {
-    setAssets(await window.api.listAssets(filter === 'all' ? null : filter))
-  }
+  const refresh = useCallback(async () => {
+    const [a, t] = await Promise.all([window.api.listAssets(), window.api.listAssetTags()])
+    setAssets(a)
+    setTagLinks(t)
+  }, [])
 
   useEffect(() => {
     refresh()
-  }, [filter])
+  }, [refresh])
 
-  async function addFolder() {
+  useEffect(() => {
+    const onKey = (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        setPaletteOpen((o) => !o)
+      }
+      if (e.key === 'Escape') setPaletteOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
+
+  const tagMap = useMemo(() => {
+    const m = {}
+    for (const l of tagLinks) {
+      ;(m[l.asset_id] ||= []).push(l.name)
+    }
+    return m
+  }, [tagLinks])
+
+  const addFolder = async () => {
     const folder = await window.api.pickFolder()
     if (!folder) return
     setStatus(`Scanning ${folder}…`)
-    const result = await window.api.scanFolder(folder)
-    setStatus(`Scanned ${result.scanned} file(s): ${result.added} added, ${result.skipped} already known.`)
-    await refresh()
+    const r = await window.api.scanFolder(folder)
+    setStatus(`Scanned ${r.scanned}: ${r.added} added, ${r.skipped} already known.`)
+    refresh()
+    setTimeout(() => setStatus(''), 5000)
   }
 
+  const openViewer = (v) => setViewer(v)
+
   return (
-    <div className="app">
-      <header>
-        <h1>MC Content Hub</h1>
-        <div className="controls">
-          <select value={filter} onChange={(e) => setFilter(e.target.value)}>
-            {TYPES.map((t) => (
-              <option key={t} value={t}>{t}</option>
-            ))}
-          </select>
-          <button onClick={addFolder}>Add Folder</button>
-        </div>
-      </header>
-      {status && <p className="status">{status}</p>}
-      <table>
-        <thead>
-          <tr>
-            <th>Type</th>
-            <th>Filename</th>
-            <th>Size</th>
-            <th>Duration</th>
-            <th>Path</th>
-          </tr>
-        </thead>
-        <tbody>
-          {assets.map((a) => (
-            <tr key={a.id}>
-              <td>{a.type}</td>
-              <td>{a.filename}</td>
-              <td>{a.size != null ? `${(a.size / 1024 / 1024).toFixed(1)} MB` : '—'}</td>
-              <td>{formatDuration(a.duration)}</td>
-              <td className="path">{a.path}</td>
-            </tr>
-          ))}
-          {assets.length === 0 && (
-            <tr>
-              <td colSpan="5" className="empty">No assets yet — click "Add Folder".</td>
-            </tr>
-          )}
-        </tbody>
-      </table>
+    <div className="app-shell">
+      <Background />
+      <TitleBar onPalette={() => setPaletteOpen(true)} />
+      <div className="app-body">
+        <Sidebar page={page} setPage={setPage} />
+        <main className="app-main">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={page}
+              className="page-transition"
+              initial={{ opacity: 0, y: 14 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -10 }}
+              transition={{ duration: 0.3, ease: EASE }}
+            >
+              {page === 'library' || ['thumbnails', 'clips', 'music', 'audio', 'sfx'].includes(page) ? (
+                <Library
+                  page={page}
+                  assets={assets}
+                  tagMap={tagMap}
+                  onChanged={refresh}
+                  openViewer={openViewer}
+                />
+              ) : page === 'scripts' ? (
+                <Scripts assets={assets} />
+              ) : page === 'projects' ? (
+                <Projects onChanged={refresh} />
+              ) : (
+                <div className="page">
+                  <EmptyState icon={Film} title="Coming soon" />
+                </div>
+              )}
+            </motion.div>
+          </AnimatePresence>
+        </main>
+      </div>
+
+      {status && <div className="status-toast glass">{status}</div>}
+
+      {page === 'library' && (
+        <button className="fab glass-btn" onClick={addFolder} title="Add folder">
+          <FolderPlus size={18} />
+        </button>
+      )}
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={setPage}
+        onOpenAsset={openViewer}
+      />
+
+      <AnimatePresence>
+        {viewer?.kind === 'video' && (
+          <AssetModal asset={viewer.asset} onClose={() => setViewer(null)} />
+        )}
+        {viewer?.kind === 'image' && (
+          <Lightbox asset={viewer.asset} onClose={() => setViewer(null)} />
+        )}
+      </AnimatePresence>
     </div>
   )
 }

@@ -97,3 +97,29 @@ export async function scanFolder(db, root) {
   }
   return { added, skipped, scanned: files.length }
 }
+
+// Add explicit file paths (e.g. from drag & drop). Accepts files and dirs.
+export async function addFiles(db, paths) {
+  const existing = db.prepare('SELECT 1 FROM assets WHERE path = ?')
+  const files = []
+  for (const p of paths) {
+    try {
+      const stat = fs.statSync(p)
+      if (stat.isDirectory()) files.push(...walk(p))
+      else if (stat.isFile() && typeForFile(path.basename(p))) files.push(p)
+    } catch {}
+  }
+  let added = 0
+  let skipped = 0
+  const ids = []
+  for (const file of files) {
+    if (existing.get(file)) {
+      skipped++
+      continue
+    }
+    const duration = await probeDuration(file)
+    ids.push(insertAsset(db, file, duration))
+    added++
+  }
+  return { added, skipped, scanned: files.length, ids }
+}
