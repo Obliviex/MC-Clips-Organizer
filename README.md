@@ -76,9 +76,11 @@ scripts/
 
 ## Troubleshooting
 
-- If `npm run dev`/`npm start` launches a plain Node process instead of the
-  app, `ELECTRON_RUN_AS_NODE` is probably set in your environment — unset it
-  (`env -u ELECTRON_RUN_AS_NODE npm run dev`).
+- The `dev`/`start` scripts unset `ELECTRON_RUN_AS_NODE` automatically — if
+  Electron ever launches as plain Node (e.g. a wrapper script bypasses npm),
+  run `env -u ELECTRON_RUN_AS_NODE npm run dev`.
+- If better-sqlite3 fails to load after switching Node/Electron versions,
+  run `npx electron-builder install-app-deps` to rebuild it.
 
 ## Rules
 

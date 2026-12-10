@@ -7,9 +7,9 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "dev": "electron-vite dev",
+    "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build",
-    "start": "electron-vite preview",
+    "start": "env -u ELECTRON_RUN_AS_NODE electron-vite preview",
     "dist": "npm run build && electron-builder",
     "seed": "ELECTRON_RUN_AS_NODE=1 electron scripts/seed.mjs",
     "postinstall": "electron-builder install-app-deps"
