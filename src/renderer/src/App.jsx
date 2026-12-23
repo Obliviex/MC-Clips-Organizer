@@ -7,9 +7,11 @@ import Projects from './components/Projects.jsx'
 import Inspector from './components/Inspector.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import Appearance from './components/Appearance.jsx'
+import Update from './components/Update.jsx'
 import Player from './components/Player.jsx'
 import { droppedPaths } from './components/DropSquare.jsx'
-import { applyAppearance, loadAppearance, themeOf } from './appearance.js'
+import { applyAppearance, DEFAULTS, loadAppearance, themeOf } from './appearance.js'
+import { loadUserFonts } from './userFonts.js'
 import { plural, TYPES } from './lib.js'
 
 function importMessage(r) {
@@ -50,6 +52,29 @@ export default function App() {
   }, [refresh])
 
   const changeAppearance = (a) => { applyAppearance(a); setAppearance(a) }
+  const [userFonts, setUserFonts] = useState([])
+  useEffect(() => {
+    loadUserFonts().catch(() => []).then((fonts) => {
+      setUserFonts(fonts)
+      const a = loadAppearance()
+      if (a.font.startsWith('user-') && !fonts.some((f) => f.id === a.font)) changeAppearance({ ...a, font: DEFAULTS.font })
+    })
+  }, [])
+
+  const [update, setUpdate] = useState(null) // the newer version, if there is one
+  const [version, setVersion] = useState(null)
+  const [updating, setUpdating] = useState(false)
+  const checkUpdate = useCallback(async () => {
+    const r = await window.api.checkUpdate()
+    setVersion(r.current)
+    if (r.version) setUpdate(r)
+    return r
+  }, [])
+  useEffect(() => {
+    checkUpdate()
+    const t = setInterval(checkUpdate, 6 * 3600e3)
+    return () => clearInterval(t)
+  }, [checkUpdate])
 
   // Rest the moving backdrop while another app is in front (e.g. your editor).
   const [idle, setIdle] = useState(false)
@@ -147,7 +172,7 @@ export default function App() {
   return (
     <div className={`app${idle ? ' idle' : ''}`}>
       {themeOf(appearance).glow && <div className="aurora" aria-hidden="true"><i /><i /><i /></div>}
-      <Nav page={route.page} go={go} onSearch={() => setPalette(true)}
+      <Nav page={route.page} go={go} onSearch={() => setPalette(true)} update={update} onUpdate={() => setUpdating(true)}
         onAddFiles={async () => { const p = await window.api.pickFiles(); if (p.length) importFiles(p) }}
         onAddFolder={async () => { const f = await window.api.pickFolder(); if (f) importFiles([f]) }} />
       <main ref={mainRef}>
@@ -157,7 +182,8 @@ export default function App() {
         {route.page === 'library' && <Library {...shared} view={view} setView={setView} />}
         {route.page === 'scripts' && <Scripts {...shared} openId={route.id} />}
         {route.page === 'projects' && <Projects {...shared} openId={route.id} go={go} />}
-          {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} />}
+          {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} userFonts={userFonts} setUserFonts={setUserFonts}
+            notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating(true)} />}
         </motion.div>
       </main>
 
@@ -175,6 +201,7 @@ export default function App() {
       <AnimatePresence>
         {viewed && <Inspector key="inspector" asset={viewed} step={viewer.ids.length > 1 ? step : null} onClose={() => setViewer(null)}
           tags={tagMap[viewed.id] || []} allTags={allTags} projects={projects} refresh={refresh} notify={notify} player={player} />}
+        {updating && update && <Update key="update" info={update} onClose={() => setUpdating(false)} />}
         {palette && <CommandPalette key="palette" onClose={() => setPalette(false)} go={go} openAsset={openAsset} />}
       </AnimatePresence>
     </div>

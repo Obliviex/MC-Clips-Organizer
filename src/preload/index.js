@@ -38,6 +38,15 @@ contextBridge.exposeInMainWorld('api', {
   attachProject: (projectId, assetId) => ipcRenderer.invoke('hub:attach-project', projectId, assetId),
   detachProject: (projectId, assetId) => ipcRenderer.invoke('hub:detach-project', projectId, assetId),
 
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateProgress: (cb) => {
+    const fn = (_e, p) => cb(p)
+    ipcRenderer.on('update:progress', fn)
+    return () => ipcRenderer.removeListener('update:progress', fn)
+  },
+
   platform: process.platform,
   getPathForFile: (file) => webUtils.getPathForFile(file),
 

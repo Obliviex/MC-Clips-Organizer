@@ -1,4 +1,5 @@
 import '@fontsource-variable/bricolage-grotesque'
+import '@fontsource-variable/fredoka'
 import '@fontsource-variable/lexend'
 import '@fontsource-variable/nunito'
 import '@fontsource-variable/space-grotesk'
@@ -22,18 +23,25 @@ export const ACCENTS = [
   ['#ff8a3d', 'Copper'], ['#ff5252', 'Redstone'], ['#ff6bb0', 'Pink'], ['#a375ff', 'Amethyst'], ['#e8e8ec', 'Iron']
 ]
 
+// weight: how much of the interface's boldness a font gets (1 = all of it).
+// Round, wide fonts look heavier than the rest at the same number.
 export const FONTS = [
   { id: 'bricolage', label: 'Bricolage', family: "'Bricolage Grotesque Variable'" },
-  { id: 'fredoka', label: 'Fredoka', family: "'Fredoka Soft'" },
+  { id: 'fredoka', label: 'Fredoka', family: "'Fredoka Variable'", weight: 0.25 },
   { id: 'sniglet', label: 'Sniglet', family: "'Sniglet'" },
-  { id: 'lexend', label: 'Lexend', family: "'Lexend Variable'" },
+  { id: 'lexend', label: 'Lexend', family: "'Lexend Variable'", weight: 0.4 },
   { id: 'nunito', label: 'Nunito', family: "'Nunito Variable'" },
   { id: 'space', label: 'Space Grotesk', family: "'Space Grotesk Variable'" },
   { id: 'pixel', label: 'Pixelify Sans', family: "'Pixelify Sans Variable'" },
   { id: 'system', label: 'System', family: 'system-ui' }
 ]
 
-export const DEFAULTS = { theme: 'black', accent: '#3d8bff', font: 'bricolage' }
+export const DEFAULTS = { theme: 'black', accent: '#3d8bff', font: 'bricolage', size: 100, bold: 0 }
+export const SIZE = { min: 85, max: 130, step: 5 }
+export const BOLD = { min: -200, max: 200, step: 25 }
+
+const inRange = (v, r, fallback) => (Number.isFinite(v) ? Math.min(r.max, Math.max(r.min, v)) : fallback)
+const isUserFont = (id) => /^user-[0-9a-f-]+$/.test(id)
 
 export function loadAppearance() {
   let saved = {}
@@ -41,7 +49,9 @@ export function loadAppearance() {
   return {
     theme: THEMES.some((t) => t.id === saved.theme) ? saved.theme : DEFAULTS.theme,
     accent: /^#[0-9a-f]{6}$/i.test(saved.accent) ? saved.accent : DEFAULTS.accent,
-    font: FONTS.some((f) => f.id === saved.font) ? saved.font : DEFAULTS.font
+    font: isUserFont(saved.font) || FONTS.some((f) => f.id === saved.font) ? saved.font : DEFAULTS.font,
+    size: inRange(saved.size, SIZE, DEFAULTS.size),
+    bold: inRange(saved.bold, BOLD, DEFAULTS.bold)
   }
 }
 
@@ -56,6 +66,12 @@ export function applyAppearance(a) {
   css.setProperty('--deep', t.deep)
   ;[0, 1, 2].forEach((i) => css.setProperty(`--glow-${i + 1}`, t.glow?.[i] || 'transparent'))
   css.setProperty('--pick', a.accent)
-  css.setProperty('--font', FONTS.find((f) => f.id === a.font).family)
+  const font = FONTS.find((f) => f.id === a.font)
+  css.setProperty('--font', font ? font.family : `'${a.font}'`)
+  css.setProperty('--weight', font?.weight ?? 1)
+  css.setProperty('--bold', a.bold)
+  css.setProperty('--size', a.size / 100)
+  // an added font may have a single weight, so let the browser thicken it
+  css.setProperty('font-synthesis-weight', font ? 'none' : 'auto')
   localStorage.setItem('appearance', JSON.stringify(a))
 }

@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url'
 import { initDb } from './db.mjs'
 import { addFiles, typeForFile, probeDuration, MEDIA_EXTENSIONS } from './scan.js'
 import { registerMediaProtocol, clearMediaCache } from './media.js'
+import { registerUpdateIpc } from './update.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -358,6 +359,7 @@ app.whenReady().then(() => {
   cacheDir = path.join(app.getPath('userData'), 'media-cache')
   registerMediaProtocol(db, cacheDir)
   registerIpc()
+  registerUpdateIpc()
   createWindow()
 
   app.on('activate', () => {
