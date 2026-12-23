@@ -2,13 +2,13 @@ import { Film, Image, Music, Zap, Mic } from 'lucide-react'
 
 export const mediaUrl = (id, kind = 'asset') => `media://localhost/${kind}/${id}`
 
-// Tints stay in the blue family so the accent reads as one colour.
+// Shades of the accent, so media types stay in the chosen colour.
 export const TYPES = [
-  { id: 'clip', label: 'Clips', one: 'clip', icon: Film, tint: '#5aa2ff' },
-  { id: 'thumbnail', label: 'Thumbnails', one: 'thumbnail', icon: Image, tint: '#7cc4ff' },
-  { id: 'music', label: 'Music', one: 'track', icon: Music, tint: '#6f8cff' },
-  { id: 'sfx', label: 'Sound FX', one: 'sound', icon: Zap, tint: '#4fd0e8' },
-  { id: 'audio', label: 'Voice', one: 'recording', icon: Mic, tint: '#9aa8ff' }
+  { id: 'clip', label: 'Clips', one: 'clip', icon: Film, tint: 'color-mix(in oklab, var(--accent) 90%, white)' },
+  { id: 'thumbnail', label: 'Thumbnails', one: 'thumbnail', icon: Image, tint: 'color-mix(in oklab, var(--accent) 65%, white)' },
+  { id: 'music', label: 'Music', one: 'track', icon: Music, tint: 'color-mix(in oklab, var(--accent) 78%, white)' },
+  { id: 'sfx', label: 'Sound FX', one: 'sound', icon: Zap, tint: 'color-mix(in oklab, var(--accent) 55%, white)' },
+  { id: 'audio', label: 'Voice', one: 'recording', icon: Mic, tint: 'color-mix(in oklab, var(--accent) 45%, white)' }
 ]
 export const TYPE = Object.fromEntries(TYPES.map((t) => [t.id, t]))
 export const AUDIO_TYPES = ['music', 'sfx', 'audio']

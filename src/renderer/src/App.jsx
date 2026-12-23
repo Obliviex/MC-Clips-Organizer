@@ -6,8 +6,10 @@ import Scripts from './components/Scripts.jsx'
 import Projects from './components/Projects.jsx'
 import Inspector from './components/Inspector.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
+import Appearance from './components/Appearance.jsx'
 import Player from './components/Player.jsx'
 import { droppedPaths } from './components/DropSquare.jsx'
+import { applyAppearance, loadAppearance, themeOf } from './appearance.js'
 import { plural, TYPES } from './lib.js'
 
 function importMessage(r) {
@@ -30,6 +32,7 @@ export default function App() {
   const [dragging, setDragging] = useState(false)
   const [trackId, setTrackId] = useState(null)
   const [playing, setPlaying] = useState(false)
+  const [appearance, setAppearance] = useState(loadAppearance)
   const audioRef = useRef(null)
   const mainRef = useRef(null)
 
@@ -45,6 +48,8 @@ export default function App() {
     window.addEventListener('focus', refresh)
     return () => window.removeEventListener('focus', refresh)
   }, [refresh])
+
+  const changeAppearance = (a) => { applyAppearance(a); setAppearance(a) }
 
   // Rest the moving backdrop while another app is in front (e.g. your editor).
   const [idle, setIdle] = useState(false)
@@ -141,7 +146,7 @@ export default function App() {
 
   return (
     <div className={`app${idle ? ' idle' : ''}`}>
-      <div className="aurora" aria-hidden="true"><i /><i /><i /></div>
+      {themeOf(appearance).glow && <div className="aurora" aria-hidden="true"><i /><i /><i /></div>}
       <Nav page={route.page} go={go} onSearch={() => setPalette(true)}
         onAddFiles={async () => { const p = await window.api.pickFiles(); if (p.length) importFiles(p) }}
         onAddFolder={async () => { const f = await window.api.pickFolder(); if (f) importFiles([f]) }} />
@@ -152,6 +157,7 @@ export default function App() {
         {route.page === 'library' && <Library {...shared} view={view} setView={setView} />}
         {route.page === 'scripts' && <Scripts {...shared} openId={route.id} />}
         {route.page === 'projects' && <Projects {...shared} openId={route.id} go={go} />}
+          {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} />}
         </motion.div>
       </main>
 

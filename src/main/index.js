@@ -39,7 +39,7 @@ function createWindow() {
     ...(process.platform === 'darwin'
       ? { titleBarStyle: 'hidden', trafficLightPosition: { x: 28, y: 32 } }
       : { frame: false }),
-    backgroundColor: '#060a14',
+    backgroundColor: '#000000',
     webPreferences: {
       preload: preloadPath,
       contextIsolation: true,

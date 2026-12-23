@@ -16,6 +16,10 @@
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/nunito": "^5.3.1",
+    "@fontsource-variable/pixelify-sans": "^5.3.1",
+    "@fontsource-variable/space-grotesk": "^5.3.1",
     "better-sqlite3": "^11.10.0",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.89.0",
@@ -32,6 +36,7 @@
   "build": {
     "appId": "com.example.mccontenthub",
     "productName": "MC Clips Organizer",
+    "afterPack": "scripts/adhoc-sign.cjs",
     "directories": {
       "output": "release"
     },

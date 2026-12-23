@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Search, Plus, FolderPlus, FilePlus, Minus, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects']]
+const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects'], ['appearance', 'Appearance']]
 const mac = window.api.platform === 'darwin'
 
 export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder }) {
@@ -28,8 +28,8 @@ export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder }) {
           </button>
         ))}
       </nav>
-      <button className="search-btn" onClick={onSearch}>
-        <Search size={15} /> Search everything <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
+      <button className="search-btn" aria-label="Search everything" onClick={onSearch}>
+        <Search size={15} /> <span>Search everything</span> <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>
       <div className="add-wrap" ref={ref}>
         <button className="btn primary" aria-expanded={menu} aria-haspopup="menu" onClick={() => setMenu(!menu)}>
