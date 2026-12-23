@@ -46,6 +46,7 @@ contextBridge.exposeInMainWorld('api', {
   checkUpdate: () => ipcRenderer.invoke('update:check'),
   downloadUpdate: () => ipcRenderer.invoke('update:download'),
   installUpdate: () => ipcRenderer.invoke('update:install'),
+  openUpdate: () => ipcRenderer.invoke('update:manual'),
   onUpdateProgress: (cb) => {
     const fn = (_e, p) => cb(p)
     ipcRenderer.on('update:progress', fn)
