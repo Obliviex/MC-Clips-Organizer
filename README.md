@@ -1,4 +1,4 @@
-# MC Content Hub
+# MC Clips Organizer
 
 A local-only desktop app for organizing Minecraft clips, thumbnails, music,
 SFX, and other media into a browsable library. Built with Electron + Vite +
@@ -32,7 +32,8 @@ npm run seed       # inserts fake rows into the local hub.db
 ```
 
 The database lives at `~/Library/Application Support/mc-content-hub/hub.db`
-on macOS (platform equivalent elsewhere). Override with `MC_HUB_DB=/path/to.db`
+on macOS (platform equivalent elsewhere). The folder
+keeps the app's original name so existing libraries carry over. Override with `MC_HUB_DB=/path/to.db`
 if needed.
 
 ## Build an installer

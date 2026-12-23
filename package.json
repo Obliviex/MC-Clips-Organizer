@@ -31,7 +31,7 @@
   },
   "build": {
     "appId": "com.example.mccontenthub",
-    "productName": "MC Content Hub",
+    "productName": "MC Clips Organizer",
     "directories": {
       "output": "release"
     },

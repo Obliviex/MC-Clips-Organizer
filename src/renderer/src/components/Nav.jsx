@@ -18,7 +18,7 @@ export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder }) {
 
   return (
     <header className={`nav${mac ? ' mac' : ''}`}>
-      <span className="logo">Content Hub</span>
+      <span className="logo">MC Clips Organizer</span>
       <nav aria-label="Main">
         {PAGES.map(([id, label]) => (
           <button key={id} className={page === id ? 'on' : ''} aria-current={page === id ? 'page' : undefined}
