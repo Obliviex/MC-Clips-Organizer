@@ -1,15 +1,17 @@
 # MC Clips Organizer
 
 A local-only desktop app for organizing Minecraft clips, thumbnails, music,
-SFX, and other media into a browsable library. Built with Electron + Vite +
+SFX, and other media into a browsable library.
+Download it at https://mcclipsorganizer.github.io. Built with Electron + Vite +
 React + SQLite (better-sqlite3). No web server, no auth — everything lives on
-your machine.
+your machine. It only goes online to look for new versions.
 
 ## Requirements
 
 - Node 22 LTS (see `.nvmrc`)
-- `ffprobe`/`ffmpeg` on PATH (optional — used only to read media durations;
-  the app works without it)
+- Xcode Command Line Tools on macOS. The first `npm run dist` builds the small
+  LGPL ffmpeg that ships in the app; run `npm run ffmpeg` to build it earlier
+  for development. An ffmpeg on your PATH works as a fallback.
 
 ## Setup
 
