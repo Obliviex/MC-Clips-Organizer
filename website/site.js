@@ -45,6 +45,54 @@ const seen = new IntersectionObserver((entries) => {
 }, { rootMargin: '0px 0px -12% 0px' })
 document.querySelectorAll('[data-blur]').forEach((el) => seen.observe(el))
 
+// ---- demo video: plays while on screen, with a button per part ----
+const demo = document.querySelector('.demo')
+const video = demo.querySelector('video')
+const playButton = demo.querySelector('[data-play]')
+const chapters = [...demo.querySelectorAll('[data-at]')]
+const starts = chapters.map((b) => +b.dataset.at)
+let stopped = still // someone pressed pause, or prefers no motion
+
+const toggle = () => {
+  stopped = !video.paused
+  stopped ? video.pause() : video.play()
+}
+playButton.addEventListener('click', toggle)
+video.addEventListener('click', toggle)
+for (const type of ['play', 'pause']) video.addEventListener(type, () => {
+  demo.classList.toggle('playing', !video.paused)
+  playButton.setAttribute('aria-label', video.paused ? 'Play the demo' : 'Pause the demo')
+})
+demo.querySelector('[data-full]').addEventListener('click', () => {
+  if (video.requestFullscreen) video.requestFullscreen()
+  else video.webkitEnterFullscreen?.() // iPhone
+  stopped = false
+  video.play()
+})
+chapters.forEach((b, i) => b.addEventListener('click', () => {
+  stopped = false
+  const jump = () => { video.currentTime = starts[i] }
+  if (video.readyState) jump()
+  else video.addEventListener('loadedmetadata', jump, { once: true })
+  video.play()
+}))
+const progress = () => {
+  const now = video.currentTime
+  chapters.forEach((b, i) => {
+    const end = starts[i + 1] ?? video.duration
+    const done = Math.min(1, Math.max(0, (now - starts[i]) / (end - starts[i]))) || 0
+    b.style.setProperty('--done', done)
+    b.classList.toggle('on', done > 0 && done < 1)
+  })
+  if (!video.paused) requestAnimationFrame(progress)
+}
+video.addEventListener('play', progress)
+video.addEventListener('seeked', progress)
+new IntersectionObserver(([e]) => {
+  if (!e.isIntersecting) video.pause()
+  else if (!stopped) video.play().catch(() => {}) // some browsers wait for a tap
+}, { threshold: 0.3 }).observe(video)
+
 // ---- themes: scroll position wipes from one screenshot to the next ----
 const section = document.querySelector('.themes')
 const pin = document.querySelector('.pin')
