@@ -62,21 +62,23 @@ scripts/
 
 | Method | Description |
 |---|---|
-| `pickFolder()` / `scanFolder(path)` | Native folder picker + recursive scan (read-only) |
-| `addFiles(paths)` | Ingest dropped files without moving originals |
-| `listAssets(type?)` / `setAssetType(id, type)` | List/filter assets, recategorize via drag & drop |
-| `listAssetTags()` / `listTags()` | Tag chips |
-| `search(q)` | Global search across assets and scripts |
+| `pickFiles()` / `pickFolder()` | Native pickers |
+| `addFiles(paths, typeHint?)` / `onImportProgress(cb)` | Add files or folders (recursive, read-only). Audio is sorted into music/sfx/voice by drop target, then name or folder, then length |
+| `listAssets(type?)` / `updateAssets(ids, { type, used })` / `deleteAssets(ids)` | List, move between audio shelves, mark used, remove from library |
+| `listAssetTags()` / `tagAssets(ids, name)` / `untagAsset(id, name)` | Tags |
+| `setCredit(id, fields)` | Artist, license and credit text |
+| `reveal(id)` / `relink(id)` | Show in Finder, point at a moved file |
+| `search(q)` | Global search across assets, tags, scripts and projects |
 | `listScripts` / `createScript` / `updateScript` / `deleteScript` | Script CRUD (autosaved) |
 | `scriptAssets` / `attachAsset` / `detachAsset` | Script ↔ media attachments |
-| `listProjects` / `createProject` / `projectAssets` / `attachProject` / `detachProject` | Project grouping |
+| `listProjects` / `createProject` / `updateProject` / `deleteProject` / `assetProjects` / `projectAssets` / `attachProject` / `detachProject` | Project grouping |
 | `getPathForFile(file)` | Resolve dropped `File` → absolute path |
 | `minimize` / `toggleMaximize` / `close` / `isMaximized` | Frameless window controls |
 
 Media is streamed to the renderer over a custom `media://` protocol
 (`media://localhost/asset/<id>`, `media://localhost/thumb/<id>`) with
 HTTP Range support for video seeking. Clip thumbnails are generated
-lazily with ffmpeg into `userData/cache/thumbs/`.
+lazily with ffmpeg into `userData/media-cache/thumbs/`.
 
 ### Database schema
 

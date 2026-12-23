@@ -1,81 +1,84 @@
+import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
+import { X, Plus } from 'lucide-react'
 
-const TAG_COLORS = [
-  'linear-gradient(135deg, rgba(126,231,255,.25), rgba(126,231,255,.08))',
-  'linear-gradient(135deg, rgba(196,141,255,.28), rgba(196,141,255,.08))',
-  'linear-gradient(135deg, rgba(110,231,183,.25), rgba(110,231,183,.08))',
-  'linear-gradient(135deg, rgba(255,209,102,.25), rgba(255,209,102,.08))',
-  'linear-gradient(135deg, rgba(255,143,171,.25), rgba(255,143,171,.08))',
-  'linear-gradient(135deg, rgba(255,255,255,.18), rgba(255,255,255,.06))'
-]
-
-export function tagColor(name) {
-  let h = 0
-  for (const c of name) h = (h * 31 + c.charCodeAt(0)) >>> 0
-  return TAG_COLORS[h % TAG_COLORS.length]
-}
-
-export function TagChips({ names = [] }) {
-  if (!names.length) return null
+export function EmptyState({ icon: Icon, title, sub, children }) {
   return (
-    <div className="tag-chips">
-      {names.map((n) => (
-        <span key={n} className="tag-chip" style={{ background: tagColor(n) }}>
-          {n}
-        </span>
-      ))}
+    <div className="empty">
+      {Icon && <Icon size={30} strokeWidth={1.5} />}
+      <h3>{title}</h3>
+      {sub && <p>{sub}</p>}
+      {children}
     </div>
   )
 }
 
-export function EmptyState({ icon: Icon, title, sub }) {
+export function IconBtn({ icon: Icon, label, danger, size = 16, ...rest }) {
   return (
-    <motion.div
-      className="empty-state"
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-    >
-      <div className="empty-icon">
-        <Icon size={28} strokeWidth={1.5} />
-      </div>
-      <h3>{title}</h3>
-      {sub && <p>{sub}</p>}
+    <button className={`icon-btn${danger ? ' danger' : ''}`} title={label} aria-label={label} {...rest}>
+      <Icon size={size} />
+    </button>
+  )
+}
+
+export function Modal({ onClose, label, className = '', children }) {
+  const ref = useRef(null)
+  const close = useRef(onClose)
+  close.current = onClose
+  useEffect(() => {
+    const before = document.activeElement
+    if (!ref.current.contains(before)) ref.current.focus()
+    const onKey = (e) => {
+      if (e.key === 'Escape') close.current()
+      if (e.key !== 'Tab') return
+      const items = [...ref.current.querySelectorAll('button, input, select, textarea, video')]
+        .filter((el) => !el.disabled && el.offsetParent)
+      const edge = e.shiftKey ? items[0] : items.at(-1)
+      if (document.activeElement === edge || document.activeElement === ref.current && e.shiftKey) {
+        e.preventDefault()
+        ;(e.shiftKey ? items.at(-1) : items[0])?.focus()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      before?.focus?.()
+    }
+  }, [])
+  return (
+    <motion.div className="backdrop" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      transition={{ duration: 0.15 }} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <motion.div ref={ref} tabIndex={-1} role="dialog" aria-modal="true" aria-label={label}
+        className={`modal ${className}`} initial={{ y: 26, scale: 0.95 }} animate={{ y: 0, scale: 1 }}
+        exit={{ y: 14, scale: 0.97 }} transition={{ type: 'spring', stiffness: 360, damping: 32 }}>
+        {children}
+      </motion.div>
     </motion.div>
   )
 }
 
-// Deterministic pseudo-random waveform bar heights.
-export function Waveform({ seed = 1, playing = false }) {
-  const bars = []
-  let s = seed * 9301 + 49297
-  for (let i = 0; i < 28; i++) {
-    s = (s * 233280 + 9301) % 233280
-    const h = 18 + ((s / 233280) * 82)
-    bars.push(
-      <span
-        key={i}
-        className={`wave-bar${playing ? ' playing' : ''}`}
-        style={{
-          height: `${h}%`,
-          animationDelay: `${(i % 14) * 0.09}s`,
-          animationDuration: `${0.9 + (i % 5) * 0.13}s`
-        }}
-      />
-    )
+export function TagInput({ allTags, onAdd, placeholder = 'Add a tag' }) {
+  const [v, setV] = useState('')
+  const submit = (e) => {
+    e.preventDefault()
+    if (v.trim()) onAdd(v.trim())
+    setV('')
   }
-  return <div className="waveform">{bars}</div>
+  return (
+    <form className="tag-input" onSubmit={submit}>
+      <input value={v} onChange={(e) => setV(e.target.value)} placeholder={placeholder}
+        aria-label={placeholder} list="all-tags" maxLength={40} />
+      <button className="icon-btn" aria-label="Add tag" disabled={!v.trim()}><Plus size={15} /></button>
+      <datalist id="all-tags">{allTags.map((t) => <option key={t} value={t} />)}</datalist>
+    </form>
+  )
 }
 
-export function IconBtn({ icon: Icon, onClick, label, danger = false }) {
+export function Tag({ name, onRemove }) {
   return (
-    <button
-      className={`icon-btn${danger ? ' danger' : ''}`}
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-    >
-      <Icon size={15} />
-    </button>
+    <span className="tag">
+      {name}
+      {onRemove && <button onClick={onRemove} aria-label={`Remove tag ${name}`}><X size={11} /></button>}
+    </span>
   )
 }

@@ -2,13 +2,24 @@ import { contextBridge, ipcRenderer, webUtils } from 'electron'
 
 contextBridge.exposeInMainWorld('api', {
   pickFolder: () => ipcRenderer.invoke('hub:pick-folder'),
-  scanFolder: (folder) => ipcRenderer.invoke('hub:scan-folder', folder),
-  addFiles: (paths) => ipcRenderer.invoke('hub:add-files', paths),
+  pickFiles: () => ipcRenderer.invoke('hub:pick-files'),
+  addFiles: (paths, typeHint) => ipcRenderer.invoke('hub:add-files', paths, typeHint),
+  onImportProgress: (cb) => {
+    const fn = (_e, p) => cb(p)
+    ipcRenderer.on('hub:import-progress', fn)
+    return () => ipcRenderer.removeListener('hub:import-progress', fn)
+  },
   listAssets: (type) => ipcRenderer.invoke('hub:list-assets', type),
-  setAssetType: (id, type) => ipcRenderer.invoke('hub:set-asset-type', id, type),
+  updateAssets: (ids, fields) => ipcRenderer.invoke('hub:update-assets', ids, fields),
+  tagAssets: (ids, name) => ipcRenderer.invoke('hub:tag-assets', ids, name),
+  untagAsset: (id, name) => ipcRenderer.invoke('hub:untag-asset', id, name),
+  setCredit: (id, fields) => ipcRenderer.invoke('hub:set-credit', id, fields),
+  reveal: (id) => ipcRenderer.invoke('hub:reveal', id),
+  relink: (id) => ipcRenderer.invoke('hub:relink', id),
+  assetProjects: (id) => ipcRenderer.invoke('hub:asset-projects', id),
+  copyText: (text) => ipcRenderer.invoke('hub:copy-text', text),
   deleteAssets: (ids) => ipcRenderer.invoke('hub:delete-assets', ids),
   listAssetTags: () => ipcRenderer.invoke('hub:list-asset-tags'),
-  listTags: () => ipcRenderer.invoke('hub:list-tags'),
   search: (q) => ipcRenderer.invoke('hub:search', q),
 
   listScripts: () => ipcRenderer.invoke('hub:list-scripts'),
@@ -21,11 +32,13 @@ contextBridge.exposeInMainWorld('api', {
 
   listProjects: () => ipcRenderer.invoke('hub:list-projects'),
   createProject: (title) => ipcRenderer.invoke('hub:create-project', title),
+  updateProject: (id, fields) => ipcRenderer.invoke('hub:update-project', id, fields),
   deleteProject: (id) => ipcRenderer.invoke('hub:delete-project', id),
   projectAssets: (projectId) => ipcRenderer.invoke('hub:project-assets', projectId),
   attachProject: (projectId, assetId) => ipcRenderer.invoke('hub:attach-project', projectId, assetId),
   detachProject: (projectId, assetId) => ipcRenderer.invoke('hub:detach-project', projectId, assetId),
 
+  platform: process.platform,
   getPathForFile: (file) => webUtils.getPathForFile(file),
 
   minimize: () => ipcRenderer.invoke('win:minimize'),

@@ -43,7 +43,9 @@ function fileResponse(filePath, req) {
   const headers = {
     'Content-Type': type,
     'Accept-Ranges': 'bytes',
-    'Cache-Control': 'no-cache'
+    'Cache-Control': 'no-cache',
+    // lets the player read audio samples to draw the waveform
+    'Access-Control-Allow-Origin': '*'
   }
 
   if (range) {
@@ -61,11 +63,29 @@ function fileResponse(filePath, req) {
 const pendingThumbs = new Map()
 const pendingPlay = new Map()
 
-// Containers Chromium can play directly.
-const DIRECT_EXT = new Set(['.mp4', '.m4v', '.mov', '.webm'])
+// Files Chromium can play directly.
+const DIRECT_EXT = new Set([
+  '.mp4', '.m4v', '.mov', '.webm',
+  '.mp3', '.flac', '.m4a', '.aac', '.ogg', '.opus', '.wav'
+])
+
+// Write to a temp name first so an interrupted run never leaves a broken cache file.
+function ffmpegTo(out, args, timeout) {
+  const tmp = out.replace(/(\.\w+)$/, '.part$1')
+  return new Promise((resolve) => {
+    execFile('ffmpeg', ['-y', ...args, tmp], { timeout }, (err) => {
+      if (!err && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
+        fs.renameSync(tmp, out)
+        return resolve(out)
+      }
+      fs.rmSync(tmp, { force: true })
+      resolve(null)
+    })
+  })
+}
 
 // Remux unsupported containers (mkv/avi/wmv/ts/flv...) to a cached mp4.
-// Stream copy only — fast, no re-encode.
+// Video is a stream copy (fast, no re-encode); AIFF audio is converted to AAC.
 function ensurePlaybackCopy(db, cacheDir, assetId) {
   const asset = db.prepare('SELECT path FROM assets WHERE id = ?').get(assetId)
   if (!asset || !fs.existsSync(asset.path)) return Promise.resolve(null)
@@ -76,16 +96,10 @@ function ensurePlaybackCopy(db, cacheDir, assetId) {
   if (fs.existsSync(out) && fs.statSync(out).size > 0) return Promise.resolve(out)
   if (pendingPlay.has(assetId)) return pendingPlay.get(assetId)
 
-  const p = new Promise((resolve) => {
-    execFile(
-      'ffmpeg',
-      ['-y', '-i', asset.path, '-c', 'copy', '-movflags', '+faststart', out],
-      { timeout: 300000 },
-      (err) => {
-        resolve(!err && fs.existsSync(out) && fs.statSync(out).size > 0 ? out : null)
-      }
-    )
-  }).finally(() => pendingPlay.delete(assetId))
+  const codec = ext === '.aiff' ? ['-vn', '-c:a', 'aac', '-b:a', '192k'] : ['-c', 'copy']
+  const p = ffmpegTo(
+    out, ['-i', asset.path, ...codec, '-movflags', '+faststart'], 300000
+  ).finally(() => pendingPlay.delete(assetId))
   pendingPlay.set(assetId, p)
   return p
 }
@@ -94,24 +108,28 @@ function ensureThumb(db, thumbsDir, assetId) {
   const out = path.join(thumbsDir, `asset-${assetId}.jpg`)
   if (fs.existsSync(out)) return Promise.resolve(out)
   if (pendingThumbs.has(assetId)) return pendingThumbs.get(assetId)
-  const p = new Promise((resolve) => {
-    const asset = db.prepare('SELECT path, type FROM assets WHERE id = ?').get(assetId)
-    if (!asset || asset.type !== 'clip' || !fs.existsSync(asset.path)) return resolve(null)
-    execFile(
-      'ffmpeg',
-      ['-y', '-ss', '00:00:01', '-i', asset.path, '-frames:v', '1',
-       '-vf', 'scale=640:-2', '-q:v', '4', out],
-      { timeout: 20000 },
-      (err) => resolve(err ? null : fs.existsSync(out) ? out : null)
-    )
-  }).finally(() => pendingThumbs.delete(assetId))
+  const asset = db.prepare('SELECT path, type FROM assets WHERE id = ?').get(assetId)
+  if (!asset || asset.type !== 'clip' || !fs.existsSync(asset.path)) return Promise.resolve(null)
+  const grab = (at) => ffmpegTo(
+    out,
+    ['-ss', at, '-i', asset.path, '-frames:v', '1', '-vf', 'scale=640:-2', '-q:v', '4', '-update', '1'],
+    20000
+  )
+  // clips shorter than a second have no frame at 1s
+  const p = grab('1').then((r) => r || grab('0')).finally(() => pendingThumbs.delete(assetId))
   pendingThumbs.set(assetId, p)
   return p
 }
 
-export function registerMediaProtocol(db, thumbsDir) {
+export function clearMediaCache(cacheDir, id) {
+  fs.rmSync(path.join(cacheDir, 'thumbs', `asset-${id}.jpg`), { force: true })
+  fs.rmSync(path.join(cacheDir, 'playback', `play-${id}.mp4`), { force: true })
+}
+
+export function registerMediaProtocol(db, cacheDir) {
+  const thumbsDir = path.join(cacheDir, 'thumbs')
+  const playDir = path.join(cacheDir, 'playback')
   fs.mkdirSync(thumbsDir, { recursive: true })
-  const playDir = path.join(path.dirname(thumbsDir), 'playback')
   fs.mkdirSync(playDir, { recursive: true })
 
   protocol.handle('media', async (req) => {

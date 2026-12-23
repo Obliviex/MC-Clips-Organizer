@@ -1,119 +1,55 @@
 import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import { Search, Film, Image as ImageIcon, Music, FileText, CornerDownLeft } from 'lucide-react'
+import { Clapperboard, FileText, Search } from 'lucide-react'
+import { Modal } from './ui.jsx'
+import { MiniThumb } from './Picker.jsx'
+import { baseName, TYPE } from '../lib.js'
 
-const TYPE_ICON = { clip: Film, thumbnail: ImageIcon, music: Music, sfx: Music, audio: Music }
-const EASE = [0.22, 1, 0.36, 1]
-
-const RESULT_PAGE = {
-  clip: 'clips',
-  thumbnail: 'thumbnails',
-  music: 'music',
-  sfx: 'sfx',
-  audio: 'audio'
-}
-
-export default function CommandPalette({ open, onClose, onNavigate, onOpenAsset }) {
+export default function CommandPalette({ onClose, go, openAsset }) {
   const [q, setQ] = useState('')
-  const [results, setResults] = useState({ assets: [], scripts: [] })
-  const inputRef = useRef(null)
+  const [rows, setRows] = useState([])
+  const [at, setAt] = useState(0)
+  const listRef = useRef(null)
 
   useEffect(() => {
-    if (open) {
-      setQ('')
-      setResults({ assets: [], scripts: [] })
-      setTimeout(() => inputRef.current?.focus(), 30)
-    }
-  }, [open])
-
-  useEffect(() => {
-    if (!open) return
+    let live = true
     const t = setTimeout(async () => {
-      setResults(await window.api.search(q))
-    }, 150)
-    return () => clearTimeout(t)
-  }, [q, open])
+      const r = await window.api.search(q.trim())
+      if (!live) return
+      setAt(0)
+      setRows([
+        ...r.projects.map((p) => ({ key: `p${p.id}`, icon: <Clapperboard size={16} />, text: p.title, kind: 'Project', run: () => go('projects', p.id) })),
+        ...r.scripts.map((s) => ({ key: `s${s.id}`, icon: <FileText size={16} />, text: s.title || 'Untitled script', kind: 'Script', run: () => go('scripts', s.id) })),
+        ...r.assets.map((a) => ({ key: `a${a.id}`, icon: <MiniThumb asset={a} />, text: baseName(a.filename), kind: TYPE[a.type].label, run: () => openAsset(a, r.assets.map((x) => x.id)) }))
+      ])
+    }, 100)
+    return () => { live = false; clearTimeout(t) }
+  }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const chooseAsset = (a) => {
-    onClose()
-    if (a.type === 'clip') onOpenAsset({ kind: 'video', asset: a })
-    else if (a.type === 'thumbnail') onOpenAsset({ kind: 'image', asset: a })
-    else onNavigate(RESULT_PAGE[a.type] || 'library')
+  useEffect(() => { listRef.current?.children[at]?.scrollIntoView({ block: 'nearest' }) }, [at])
+
+  const choose = (r) => { if (r) { onClose(); r.run() } }
+  const onKeyDown = (e) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault()
+      if (rows.length) setAt((at + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length)
+    }
+    if (e.key === 'Enter') choose(rows[at])
   }
 
-  const total = results.assets.length + results.scripts.length
-
   return (
-    <AnimatePresence>
-      {open && (
-        <motion.div
-          className="palette-backdrop"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          onClick={onClose}
-        >
-          <motion.div
-            className="palette glass"
-            initial={{ opacity: 0, y: -16, scale: 0.97 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: -10, scale: 0.98 }}
-            transition={{ duration: 0.22, ease: EASE }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="palette-input">
-              <Search size={16} />
-              <input
-                ref={inputRef}
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Search assets and scripts…"
-              />
-              <kbd>esc</kbd>
-            </div>
-            <div className="palette-results">
-              {results.scripts.length > 0 && (
-                <div className="palette-group">
-                  <span className="palette-label">Scripts</span>
-                  {results.scripts.map((s) => (
-                    <button
-                      key={`s${s.id}`}
-                      className="palette-item"
-                      onClick={() => { onClose(); onNavigate('scripts') }}
-                    >
-                      <FileText size={14} />
-                      <span>{s.title || 'Untitled'}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
-              {results.assets.length > 0 && (
-                <div className="palette-group">
-                  <span className="palette-label">Assets</span>
-                  {results.assets.map((a) => {
-                    const Icon = TYPE_ICON[a.type] || Music
-                    return (
-                      <button key={`a${a.id}`} className="palette-item" onClick={() => chooseAsset(a)}>
-                        <Icon size={14} />
-                        <span>{a.filename}</span>
-                        <span className="palette-type">{a.type}</span>
-                      </button>
-                    )
-                  })}
-                </div>
-              )}
-              {q && total === 0 && (
-                <div className="palette-empty">No results for “{q}”</div>
-              )}
-              {!q && total === 0 && (
-                <div className="palette-empty">
-                  <CornerDownLeft size={13} /> Type to search your library
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <Modal onClose={onClose} label="Search everything" className="palette">
+      <label className="field"><Search size={18} />
+        <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKeyDown} placeholder="Search media, scripts and projects"
+          role="combobox" aria-expanded="true" aria-controls="results" aria-activedescendant={rows[at] ? `r-${rows[at].key}` : undefined} aria-label="Search media, scripts and projects" />
+      </label>
+      <div className="picker-list" id="results" role="listbox" ref={listRef}>
+        {rows.map((r, i) => (
+          <div key={r.key} id={`r-${r.key}`} role="option" aria-selected={i === at} className={`row${i === at ? ' on' : ''}`} onMouseMove={() => at !== i && setAt(i)} onClick={() => choose(r)}>
+            {r.icon}<span>{r.text}</span><small>{r.kind}</small>
+          </div>
+        ))}
+        {!rows.length && <p className="quiet">{q ? `Nothing found for “${q}”` : 'Nothing in your library yet.'}</p>}
+      </div>
+    </Modal>
   )
 }

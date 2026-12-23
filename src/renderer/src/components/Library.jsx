@@ -1,436 +1,231 @@
-import { useEffect, useRef, useState } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
-import {
-  ChevronDown, Film, Image as ImageIcon, Music, AudioLines, Package,
-  Play, Pause, FolderOpen, MousePointerClick, X, Trash2
-} from 'lucide-react'
-import { TagChips, EmptyState, Waveform, IconBtn } from './ui.jsx'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
+import { ChevronDown, Search, X, Check, Trash2 } from 'lucide-react'
+import AssetCard from './AssetCard.jsx'
 import DropSquare from './DropSquare.jsx'
+import { EmptyState, TagInput } from './ui.jsx'
+import { AUDIO_TYPES, formatSize, isAudio, plural, TYPE, TYPES } from '../lib.js'
 
-export const mediaUrl = (id, kind = 'asset') => `media://localhost/${kind}/${id}`
-
-const SECTIONS = [
-  { type: 'clip', label: 'Clips', icon: Film },
-  { type: 'thumbnail', label: 'Thumbnails', icon: ImageIcon },
-  { type: 'music', label: 'Music', icon: Music },
-  { type: 'sfx', label: 'SFX', icon: AudioLines },
-  { type: 'audio', label: 'Audio', icon: Package }
-]
-
-const TYPE_META = Object.fromEntries(SECTIONS.map((s) => [s.type, s]))
-
-const EASE = [0.22, 1, 0.36, 1]
-
-function formatSize(bytes) {
-  if (bytes == null) return ''
-  if (bytes > 1e9) return `${(bytes / 1e9).toFixed(1)} GB`
-  return `${(bytes / 1e6).toFixed(0)} MB`
+const HEAD = {
+  all: ['Every block of footage,', 'in one place.'],
+  clip: ['Raw footage,', 'ready to cut.'],
+  thumbnail: ['Thumbnails', 'worth a click.'],
+  music: ['Music for', 'every build.'],
+  sfx: ['Sounds that', 'hit hard.'],
+  audio: ['Voice takes,', 'all in order.']
 }
 
-/* ---------- cards ---------- */
+const GLIDE = { type: 'spring', stiffness: 420, damping: 36 }
 
-function DeleteBadge({ onDelete }) {
-  return (
-    <button
-      className="card-delete"
-      title="Remove from library (file stays on disk)"
-      aria-label="Delete asset"
-      onClick={(e) => {
-        e.stopPropagation()
-        onDelete?.()
-      }}
-    >
-      <Trash2 size={13} />
-    </button>
+const SORTS = {
+  newest: ['Newest first', (a, b) => b.id - a.id],
+  oldest: ['Oldest first', (a, b) => a.id - b.id],
+  name: ['Name', (a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true })],
+  longest: ['Longest', (a, b) => (b.duration || 0) - (a.duration || 0)],
+  largest: ['Largest', (a, b) => (b.size || 0) - (a.size || 0)]
+}
+
+const loadClosed = () => {
+  try { return JSON.parse(localStorage.getItem('closedShelves')) || {} } catch { return {} }
+}
+
+export default function Library({ assets, tagMap, allTags, projects, view, setView, importFiles, refresh, notify, openAsset, player }) {
+  const { type, q, tag, sort, unused } = view
+  const set = (patch) => setView((v) => ({ ...v, ...patch }))
+  const [selected, setSelected] = useState(() => new Set())
+  const [closed, setClosed] = useState(loadClosed)
+  const lastPick = useRef(null)
+
+  const stats = useMemo(() => {
+    const s = { all: { n: assets.length, size: 0 } }
+    for (const t of TYPES) s[t.id] = { n: 0, size: 0 }
+    for (const a of assets) { s[a.type].n++; s[a.type].size += a.size || 0; s.all.size += a.size || 0 }
+    return s
+  }, [assets])
+
+  const shown = useMemo(() => {
+    const needle = q.trim().toLowerCase()
+    return assets
+      .filter((a) =>
+        (type === 'all' || a.type === type) &&
+        (!unused || !a.used) &&
+        (!tag || tagMap[a.id]?.includes(tag)) &&
+        (!needle || a.filename.toLowerCase().includes(needle) || a.artist?.toLowerCase().includes(needle) ||
+          tagMap[a.id]?.some((t) => t.includes(needle))))
+      .sort(SORTS[sort][1])
+  }, [assets, tagMap, type, q, tag, sort, unused])
+
+  // In "Everything" the shelves are grouped, so keep one order for viewer
+  // arrows and shift-select that matches what is on screen.
+  const groups = useMemo(
+    () => (type === 'all' ? TYPES.map((t) => [t, shown.filter((a) => a.type === t.id)]).filter(([, l]) => l.length)
+      : [[TYPE[type], shown]]),
+    [shown, type]
   )
-}
-
-function MissingBadge() {
-  return <span className="missing-badge">missing file</span>
-}
-
-function CardShell({ asset, children, onOpen, onDelete, tagMap }) {
-  return (
-    <motion.div
-      className={`asset-card glass${asset.available === false ? ' missing' : ''}`}
-      layout
-      initial={{ opacity: 0, y: 18, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ duration: 0.35, ease: EASE }}
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData('application/x-mc-asset', String(asset.id))
-        e.dataTransfer.effectAllowed = 'copyMove'
-      }}
-    >
-      <button className="asset-open" onClick={onOpen} aria-label={`Open ${asset.filename}`}>
-        {children}
-      </button>
-      {asset.available === false && <MissingBadge />}
-      <DeleteBadge onDelete={onDelete} />
-      <div className="asset-meta">
-        <span className="asset-name" title={asset.filename}>{asset.filename}</span>
-        <TagChips names={tagMap[asset.id] || []} />
-        <span className="asset-sub">
-          {TYPE_META[asset.type]?.label} · {formatSize(asset.size)}
-        </span>
-      </div>
-    </motion.div>
+  const ordered = useMemo(
+    () => groups.filter(([t]) => type !== 'all' || !closed[t.id]).flatMap(([, l]) => l),
+    [groups, closed, type]
   )
-}
 
-function ClipCard({ asset, onOpen, onDelete, tagMap }) {
-  const [hover, setHover] = useState(false)
-  const [imgErr, setImgErr] = useState(false)
-  const videoRef = useRef(null)
-  return (
-    <CardShell asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap}>
-      <div
-        className="thumb-frame"
-        onMouseEnter={() => {
-          setHover(true)
-          videoRef.current?.play().catch(() => {})
-        }}
-        onMouseLeave={() => {
-          setHover(false)
-          const v = videoRef.current
-          if (v) { v.pause(); v.currentTime = 0 }
-        }}
-      >
-        {!imgErr && (
-          <img
-            src={mediaUrl(asset.id, 'thumb')}
-            alt=""
-            loading="lazy"
-            draggable={false}
-            onError={() => setImgErr(true)}
-          />
-        )}
-        <video
-          ref={videoRef}
-          src={mediaUrl(asset.id)}
-          muted
-          loop
-          playsInline
-          preload="none"
-          className={hover ? 'preview-on' : ''}
-        />
-        <span className="thumb-play"><Play size={18} fill="currentColor" /></span>
-        {asset.duration != null && (
-          <span className="thumb-duration">
-            {Math.floor(asset.duration / 60)}:{String(Math.round(asset.duration % 60)).padStart(2, '0')}
-          </span>
-        )}
-      </div>
-    </CardShell>
-  )
-}
+  // Never act on items the current filter hides.
+  useEffect(() => {
+    setSelected((s) => {
+      const visible = new Set(ordered.map((a) => a.id))
+      const next = [...s].filter((id) => visible.has(id))
+      return next.length === s.size ? s : new Set(next)
+    })
+  }, [ordered])
 
-function ThumbCard({ asset, onOpen, onDelete, tagMap }) {
-  const [imgErr, setImgErr] = useState(false)
-  return (
-    <CardShell asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap}>
-      <div className="thumb-frame image">
-        {!imgErr ? (
-          <img
-            src={mediaUrl(asset.id)}
-            alt={asset.filename}
-            loading="lazy"
-            draggable={false}
-            onError={() => setImgErr(true)}
-          />
-        ) : (
-          <div className="thumb-broken"><ImageIcon size={22} /></div>
-        )}
-      </div>
-    </CardShell>
-  )
-}
-
-function AudioCard({ asset, onDelete, tagMap }) {
-  const [playing, setPlaying] = useState(false)
-  const [missing, setMissing] = useState(asset.available === false)
-  const audioRef = useRef(null)
-  return (
-    <motion.div
-      className={`asset-card glass audio-card${asset.available === false ? ' missing' : ''}`}
-      layout
-      initial={{ opacity: 0, y: 18, scale: 0.96 }}
-      animate={{ opacity: 1, y: 0, scale: 1 }}
-      exit={{ opacity: 0, scale: 0.94 }}
-      transition={{ duration: 0.35, ease: EASE }}
-      draggable
-      onDragStart={(e) => {
-        e.dataTransfer.setData('application/x-mc-asset', String(asset.id))
-        e.dataTransfer.effectAllowed = 'copyMove'
-      }}
-    >
-      <div className="audio-row">
-        <button
-          className="play-btn"
-          onClick={() => {
-            const a = audioRef.current
-            if (!a) return
-            if (playing) { a.pause() } else { a.play().catch(() => {}) }
-          }}
-          aria-label={playing ? 'Pause' : 'Play'}
-        >
-          {playing ? <Pause size={16} fill="currentColor" /> : <Play size={16} fill="currentColor" />}
-        </button>
-        <Waveform seed={asset.id} playing={playing} />
-        <audio
-          ref={audioRef}
-          src={mediaUrl(asset.id)}
-          onPlay={() => setPlaying(true)}
-          onPause={() => setPlaying(false)}
-          onEnded={() => setPlaying(false)}
-          onError={() => setMissing(true)}
-        />
-      </div>
-      {asset.available === false && <MissingBadge />}
-      <DeleteBadge onDelete={onDelete} />
-      <div className="asset-meta">
-        <span className="asset-name" title={asset.filename}>{asset.filename}</span>
-        <TagChips names={tagMap[asset.id] || []} />
-        <span className="asset-sub">
-          {TYPE_META[asset.type]?.label} · {formatSize(asset.size)}
-        </span>
-      </div>
-    </motion.div>
-  )
-}
-
-function AssetCard({ asset, onOpen, onDelete, tagMap }) {
-  if (asset.type === 'clip') return <ClipCard asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap} />
-  if (asset.type === 'thumbnail') return <ThumbCard asset={asset} onOpen={onOpen} onDelete={onDelete} tagMap={tagMap} />
-  return <AudioCard asset={asset} onDelete={onDelete} tagMap={tagMap} />
-}
-
-/* ---------- section ---------- */
-
-function Section({ type, assets, tagMap, onOpen, onChanged }) {
-  const [open, setOpen] = useState(false)
-  const meta = TYPE_META[type]
-  const items = assets.filter((a) => a.type === type)
-  const Icon = meta.icon
-
-  return (
-    <section className="library-section">
-      <button className="section-header glass" onClick={() => setOpen(!open)}>
-        <span className="section-icon"><Icon size={16} /></span>
-        <span className="section-title">{meta.label}</span>
-        <span className="section-count">{items.length}</span>
-        <motion.span
-          className="section-chevron"
-          animate={{ rotate: open ? 0 : -90 }}
-          transition={{ duration: 0.3, ease: EASE }}
-        >
-          <ChevronDown size={16} />
-        </motion.span>
-      </button>
-
-      <AnimatePresence initial={false}>
-        {open && (
-          <motion.div
-            className="section-body"
-            initial={{ height: 0, opacity: 0 }}
-            animate={{ height: 'auto', opacity: 1 }}
-            exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.35, ease: EASE }}
-          >
-            {items.length === 0 ? (
-              <EmptyState
-                icon={Icon}
-                title={`No ${meta.label.toLowerCase()} yet`}
-                sub="Use the drop square or Add Folder."
-              />
-            ) : (
-              <motion.div className="asset-grid" layout>
-                <AnimatePresence mode="popLayout">
-                  {items.map((a) => (
-                    <AssetCard
-                      key={a.id}
-                      asset={a}
-                      tagMap={tagMap}
-                      onOpen={() => onOpen(a)}
-                      onDelete={async () => {
-                        await window.api.deleteAssets([a.id])
-                        onChanged?.()
-                      }}
-                    />
-                  ))}
-                </AnimatePresence>
-              </motion.div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
-    </section>
-  )
-}
-
-/* ---------- viewers ---------- */
-
-export function AssetModal({ asset, onClose, onDeleted }) {
-  const [err, setErr] = useState(false)
-  if (!asset) return null
-  const remove = async () => {
-    await window.api.deleteAssets([asset.id])
-    onDeleted?.()
-    onClose()
-  }
-  return (
-    <motion.div
-      className="modal-backdrop"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="modal glass"
-        initial={{ opacity: 0, scale: 0.92, y: 20 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 10 }}
-        transition={{ duration: 0.3, ease: EASE }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="modal-head">
-          <span className="asset-name">{asset.filename}</span>
-          <div className="modal-actions">
-            <button className="glass-btn small danger" onClick={remove}>
-              <Trash2 size={13} /> Delete
-            </button>
-            <IconBtn icon={X} onClick={onClose} label="Close" />
-          </div>
-        </div>
-        {err ? (
-          <div className="modal-error">
-            This file can't be played — it may be missing or in an unsupported format.
-          </div>
-        ) : (
-          <video
-            className="modal-video"
-            src={mediaUrl(asset.id, 'play')}
-            controls
-            autoPlay
-            playsInline
-            onError={() => setErr(true)}
-          />
-        )}
-      </motion.div>
-    </motion.div>
-  )
-}
-
-export function Lightbox({ asset, onClose, onDeleted }) {
-  const [err, setErr] = useState(false)
-  if (!asset) return null
-  const remove = async () => {
-    await window.api.deleteAssets([asset.id])
-    onDeleted?.()
-    onClose()
-  }
-  return (
-    <motion.div
-      className="modal-backdrop"
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0 }}
-      onClick={onClose}
-    >
-      <motion.div
-        className="lightbox"
-        initial={{ opacity: 0, scale: 0.9 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        transition={{ duration: 0.25, ease: EASE }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {err ? (
-          <div className="modal-error">This image can't be loaded — the file may be missing.</div>
-        ) : (
-          <img src={mediaUrl(asset.id)} alt={asset.filename} onError={() => setErr(true)} />
-        )}
-        <div className="modal-head lightbox-head">
-          <span className="asset-name">{asset.filename}</span>
-          <div className="modal-actions">
-            <button className="glass-btn small danger" onClick={remove}>
-              <Trash2 size={13} /> Delete
-            </button>
-            <IconBtn icon={X} onClick={onClose} label="Close" />
-          </div>
-        </div>
-      </motion.div>
-    </motion.div>
-  )
-}
-
-/* ---------- page ---------- */
-
-export default function Library({ page, assets, tagMap, onChanged, openViewer }) {
-  const single = page !== 'library' ? TYPE_META[{ thumbnails: 'thumbnail', clips: 'clip', music: 'music', audio: 'audio', sfx: 'sfx' }[page]]?.type : null
-
-  const handleFiles = async (paths) => {
-    await window.api.addFiles(paths)
-    onChanged?.()
+  const pick = (asset, range) => {
+    const anchor = lastPick.current // read now; the updater below may run later
+    lastPick.current = asset.id
+    setSelected((s) => {
+      const next = new Set(s)
+      const from = ordered.findIndex((a) => a.id === anchor)
+      const to = ordered.findIndex((a) => a.id === asset.id)
+      if (range && from >= 0) {
+        for (let i = Math.min(from, to); i <= Math.max(from, to); i++) next.add(ordered[i].id)
+      } else if (!next.delete(asset.id)) next.add(asset.id)
+      return next
+    })
   }
 
-  // Type pages only accept assets already of that type — mismatches are ignored.
-  const handleAssetDrop = async (id, targetType) => {
-    const asset = assets.find((a) => a.id === id)
-    if (asset && asset.type !== targetType) return
-    onChanged?.()
+  const toggleShelf = (id) => {
+    const next = { ...closed, [id]: !closed[id] }
+    setClosed(next)
+    localStorage.setItem('closedShelves', JSON.stringify(next))
   }
 
-  const openAsset = (a) => {
-    if (a.type === 'clip') openViewer({ kind: 'video', asset: a })
-    else if (a.type === 'thumbnail') openViewer({ kind: 'image', asset: a })
-  }
+  const grid = (list) => (
+    <div className="grid">
+      {list.map((a, i) => (
+        <AssetCard key={a.id} index={i} asset={a} tags={tagMap[a.id] || []} selected={selected.has(a.id)} selecting={selected.size > 0}
+          playing={player.playing && player.asset?.id === a.id} onPlay={player.toggle}
+          onOpen={() => openAsset(a, ordered.map((x) => x.id))} onSelect={pick} />
+      ))}
+    </div>
+  )
 
-  if (single) {
-    const meta = TYPE_META[single]
-    const items = assets.filter((a) => a.type === single)
-    return (
-      <div className="page">
-        <DropSquare
-          acceptType={single}
-          onFiles={handleFiles}
-          onAsset={(id) => handleAssetDrop(id, single)}
-        />
-        <Section
-          type={single}
-          assets={assets}
-          tagMap={tagMap}
-          onOpen={openAsset}
-          onChanged={onChanged}
-        />
-        <p className="page-hint"><MousePointerClick size={13} /> {meta.label} — {items.length} item(s)</p>
-      </div>
-    )
-  }
+  const filtered = q || tag || unused
+  const label = type === 'all' ? null : TYPE[type]
+  const summary = `${plural(stats[type].n, label ? label.one : 'file')}${stats[type].n ? `, ${formatSize(stats[type].size)}` : ''}`
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h2>Library</h2>
-        <p>Your local media, organized by type. Expand a section to browse.</p>
+      <section className="hero">
+        <div>
+          <h1>{HEAD[type][0]} <em>{HEAD[type][1]}</em></h1>
+          <p>{type === 'all'
+            ? 'Clips, thumbnails, music, sounds and voice. Your files stay where they are; nothing is moved or changed.'
+            : `${summary}. Files you drop here land ${isAudio({ type }) ? `in ${label.label}` : 'on the right shelf automatically'}.`}</p>
+        </div>
+        <DropSquare label={label ? `Drop ${label.label.toLowerCase()} here` : 'Drop files here'}
+          onFiles={(p) => importFiles(p, isAudio({ type }) ? type : null)} />
+      </section>
+
+      <div className="tracks" role="group" aria-label="Media type">
+        {[{ id: 'all', label: 'Everything' }, ...TYPES].map((t) => (
+          <button key={t.id} className={type === t.id ? 'on' : ''} aria-pressed={type === t.id} onClick={() => set({ type: t.id })}>
+            {type === t.id && <motion.i className="glider" layoutId="type" transition={GLIDE} />}
+            <b>{stats[t.id].n}</b>
+            <span>{t.label}</span>
+          </button>
+        ))}
       </div>
-      <DropSquare onFiles={handleFiles} />
-      {SECTIONS.map((s) => (
-        <Section
-          key={s.type}
-          type={s.type}
-          assets={assets}
-          tagMap={tagMap}
-          onOpen={openAsset}
-          onChanged={onChanged}
-        />
-      ))}
+
+      {assets.length > 0 && (
+        <div className="toolbar">
+          <label className="field"><Search size={15} />
+            <input value={q} onChange={(e) => set({ q: e.target.value })} placeholder="Filter by name or tag" aria-label="Filter by name or tag" />
+            {q && <button onClick={() => set({ q: '' })} aria-label="Clear filter"><X size={14} /></button>}
+          </label>
+          <div className="tag-filters">
+            {allTags.map((t) => (
+              <button key={t} className={`chip${tag === t ? ' on' : ''}`} aria-pressed={tag === t}
+                onClick={() => set({ tag: tag === t ? null : t })}>{t}</button>
+            ))}
+          </div>
+          <button className={`chip${unused ? ' on' : ''}`} aria-pressed={unused} onClick={() => set({ unused: !unused })}>Not used yet</button>
+          <select value={sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort by">
+            {Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
+          </select>
+        </div>
+      )}
+
+      {shown.length === 0 ? (
+        filtered ? (
+          <EmptyState icon={Search} title="Nothing matches those filters">
+            <button className="btn" onClick={() => set({ q: '', tag: null, unused: false })}>Clear filters</button>
+          </EmptyState>
+        ) : (
+          <EmptyState icon={label?.icon} title={label ? `No ${label.label.toLowerCase()} yet` : 'Your library is empty'}
+            sub={label ? 'Drop some in the square above, or click it to browse.' : 'Drop a whole recordings folder in the square above and everything gets sorted by type.'} />
+        )
+      ) : type === 'all' ? (
+        groups.map(([t, list]) => (
+          <section key={t.id} className="shelf" style={{ '--c': t.tint }}>
+            <h2>
+              <button onClick={() => toggleShelf(t.id)} aria-expanded={!closed[t.id]}>
+                <t.icon size={18} /> {t.label} <small>{list.length}</small>
+                <ChevronDown size={17} className="chev" />
+              </button>
+            </h2>
+            <AnimatePresence initial={false}>
+              {!closed[t.id] && (
+                <motion.div className="fold" initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}>{grid(list)}</motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+        ))
+      ) : <div key={type}>{grid(shown)}</div>}
+
+      <AnimatePresence>{selected.size > 0 && (
+        <BulkBar ids={[...selected]} assets={assets} allTags={allTags} projects={projects} refresh={refresh} notify={notify}
+          clear={() => setSelected(new Set())} selectAll={() => setSelected(new Set(ordered.map((a) => a.id)))} />
+      )}</AnimatePresence>
     </div>
   )
 }
 
-export { SECTIONS }
-export const LIBRARY_ICONS = { Film, ImageIcon, Music, AudioLines, Package, FolderOpen }
+function BulkBar({ ids, assets, allTags, projects, refresh, notify, clear, selectAll }) {
+  const items = assets.filter((a) => ids.includes(a.id))
+  const n = plural(ids.length, 'file')
+  const run = async (fn, msg) => { await fn(); await refresh(); notify(msg) }
+  const allUsed = items.every((a) => a.used)
+  return (
+    <motion.div className="bulk" role="toolbar" aria-label="Actions for selected files" style={{ x: '-50%' }}
+      initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={GLIDE}>
+      <strong>{ids.length} selected</strong>
+      <button className="btn small" onClick={selectAll}>Select all</button>
+      <TagInput allTags={allTags} placeholder="Tag them" onAdd={(t) => run(() => window.api.tagAssets(ids, t), `Tagged ${n} “${t.toLowerCase()}”`)} />
+      {projects.length > 0 && (
+        <select value="" aria-label="Add to project" onChange={(e) => {
+          const p = projects.find((x) => x.id === +e.target.value)
+          run(() => Promise.all(ids.map((id) => window.api.attachProject(p.id, id))), `Added ${n} to ${p.title}`)
+        }}>
+          <option value="" disabled>Add to project</option>
+          {projects.map((p) => <option key={p.id} value={p.id}>{p.title}</option>)}
+        </select>
+      )}
+      {items.every(isAudio) && (
+        <select value="" aria-label="Move to shelf" onChange={(e) => {
+          const t = e.target.value
+          run(() => window.api.updateAssets(ids, { type: t }), `Moved ${n} to ${TYPE[t].label}`)
+        }}>
+          <option value="" disabled>Move to</option>
+          {AUDIO_TYPES.map((t) => <option key={t} value={t}>{TYPE[t].label}</option>)}
+        </select>
+      )}
+      <button className="btn small" onClick={() => run(() => window.api.updateAssets(ids, { used: !allUsed }), allUsed ? `Marked ${n} as not used` : `Marked ${n} as used`)}>
+        <Check size={14} /> {allUsed ? 'Mark not used' : 'Mark used'}
+      </button>
+      <button className="btn small danger" onClick={() => {
+        if (!confirm(`Remove ${n} from your library?\n\nThe files stay on your disk, but their tags and credits here are lost.`)) return
+        clear()
+        run(() => window.api.deleteAssets(ids), `Removed ${n} from the library`)
+      }}><Trash2 size={14} /> Remove</button>
+      <button className="icon-btn" onClick={clear} aria-label="Clear selection"><X size={16} /></button>
+    </motion.div>
+  )
+}
