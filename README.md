@@ -103,3 +103,9 @@ lazily with ffmpeg into `userData/media-cache/thumbs/`.
 
 - The app **never modifies, moves, or deletes** your original media files —
   scanning is strictly read-only.
+
+## License
+
+Copyright (c) 2026 Obliviex. All rights reserved. The code is public to read,
+but it may not be copied, changed or redistributed without permission.
+Third-party parts, such as FFmpeg, keep their own licenses.
