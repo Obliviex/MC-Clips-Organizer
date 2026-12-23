@@ -1,8 +1,9 @@
 import '@fontsource-variable/bricolage-grotesque'
-import '@fontsource-variable/fredoka'
+import '@fontsource-variable/lexend'
 import '@fontsource-variable/nunito'
 import '@fontsource-variable/space-grotesk'
 import '@fontsource-variable/pixelify-sans'
+import './fonts.css'
 
 // bg: page. solid: menus and dialogs. tint: glass highlights. deep: shading
 // under floating bars. glow: the three drifting lights (none = flat backdrop).
@@ -23,7 +24,9 @@ export const ACCENTS = [
 
 export const FONTS = [
   { id: 'bricolage', label: 'Bricolage', family: "'Bricolage Grotesque Variable'" },
-  { id: 'fredoka', label: 'Fredoka', family: "'Fredoka Variable'" },
+  { id: 'fredoka', label: 'Fredoka', family: "'Fredoka Soft'" },
+  { id: 'sniglet', label: 'Sniglet', family: "'Sniglet'" },
+  { id: 'lexend', label: 'Lexend', family: "'Lexend Variable'" },
   { id: 'nunito', label: 'Nunito', family: "'Nunito Variable'" },
   { id: 'space', label: 'Space Grotesk', family: "'Space Grotesk Variable'" },
   { id: 'pixel', label: 'Pixelify Sans', family: "'Pixelify Sans Variable'" },

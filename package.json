@@ -1,6 +1,6 @@
 {
   "name": "mc-content-hub",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Local desktop app for organizing Minecraft clips, thumbnails, music, and SFX",
   "main": "./out/main/index.js",
   "author": "",
@@ -17,9 +17,11 @@
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
     "@fontsource-variable/fredoka": "^5.3.1",
+    "@fontsource-variable/lexend": "^5.3.1",
     "@fontsource-variable/nunito": "^5.3.1",
     "@fontsource-variable/pixelify-sans": "^5.3.1",
     "@fontsource-variable/space-grotesk": "^5.3.1",
+    "@fontsource/sniglet": "^5.3.1",
     "better-sqlite3": "^11.10.0",
     "framer-motion": "^15.0.2",
     "lucide-react": "^1.89.0",
