@@ -1,11 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { ArrowDownToLine, Search, Plus, FolderPlus, FilePlus, Minus, Square, X } from 'lucide-react'
+import { ArrowDownToLine, Search, Plus, FolderPlus, FilePlus, Minus, RotateCw, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
 const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects'], ['appearance', 'Appearance']]
 const mac = window.api.platform === 'darwin'
 
-export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, update, onUpdate }) {
+export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, update, updateReady, onUpdate }) {
   const [menu, setMenu] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -28,7 +28,9 @@ export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, updat
           </button>
         ))}
       </nav>
-      {update && <button className="btn update-btn" title={`Version ${update.version} is available`} onClick={onUpdate}><ArrowDownToLine size={16} /> Update</button>}
+      {update && <button className="btn update-btn" title={`Version ${update.version} is ${updateReady ? 'ready' : 'available'}`} onClick={onUpdate}>
+        {updateReady ? <><RotateCw size={16} /> Restart to update</> : <><ArrowDownToLine size={16} /> Update</>}
+      </button>}
       <button className="search-btn" aria-label="Search everything" onClick={onSearch}>
         <Search size={15} /> <span>Search everything</span> <kbd>{mac ? '⌘K' : 'Ctrl K'}</kbd>
       </button>

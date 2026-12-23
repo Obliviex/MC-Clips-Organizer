@@ -64,11 +64,21 @@ export default function App() {
 
   const [update, setUpdate] = useState(null) // the newer version, if there is one
   const [version, setVersion] = useState(null)
-  const [updating, setUpdating] = useState(false)
+  // 'ready': downloaded, a restart installs it. 'ask': needs a click to download.
+  // Until either is known the download is under way, and nothing is shown.
+  const [updateStep, setUpdateStep] = useState(null)
+  const [updating, setUpdating] = useState(null) // the open window: 'offer' or 'now'
+  const latest = useRef(null)
   const checkUpdate = useCallback(async () => {
     const r = await window.api.checkUpdate()
     setVersion(r.current)
-    if (r.version) setUpdate(r)
+    if (r.version) {
+      setUpdate(r)
+      const show = (step) => { if (r.version === latest.current) setUpdateStep(step) }
+      if (latest.current !== r.version) { latest.current = r.version; setUpdateStep(null) }
+      if (r.auto) window.api.downloadUpdate().then((ok) => show(ok ? 'ready' : 'ask'))
+      else show('ask')
+    }
     return r
   }, [])
   useEffect(() => {
@@ -173,7 +183,8 @@ export default function App() {
   return (
     <div className={`app${idle ? ' idle' : ''}`}>
       {themeOf(appearance).glow && <div className="aurora" aria-hidden="true"><i /><i /><i /></div>}
-      <Nav page={route.page} go={go} onSearch={() => setPalette(true)} update={update} onUpdate={() => setUpdating(true)}
+      <Nav page={route.page} go={go} onSearch={() => setPalette(true)} update={updateStep && update} updateReady={updateStep === 'ready'}
+        onUpdate={() => setUpdating(updateStep === 'ready' ? 'now' : 'offer')}
         onAddFiles={async () => { const p = await window.api.pickFiles(); if (p.length) importFiles(p) }}
         onAddFolder={async () => { const f = await window.api.pickFolder(); if (f) importFiles([f]) }} />
       <main ref={mainRef}>
@@ -184,7 +195,7 @@ export default function App() {
         {route.page === 'scripts' && <Scripts {...shared} openId={route.id} />}
         {route.page === 'projects' && <Projects {...shared} openId={route.id} go={go} />}
           {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} userFonts={userFonts} setUserFonts={setUserFonts}
-            notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating(true)} />}
+            notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating('offer')} />}
         </motion.div>
       </main>
 
@@ -202,7 +213,7 @@ export default function App() {
       <AnimatePresence>
         {viewed && <Inspector key="inspector" asset={viewed} step={viewer.ids.length > 1 ? step : null} onClose={() => setViewer(null)}
           tags={tagMap[viewed.id] || []} allTags={allTags} projects={projects} refresh={refresh} notify={notify} player={player} />}
-        {updating && update && <Update key="update" info={update} onClose={() => setUpdating(false)} />}
+        {updating && update && <Update key={`update-${updating}`} info={update} ready={updateStep === 'ready'} now={updating === 'now'} onClose={() => setUpdating(null)} />}
         {palette && <CommandPalette key="palette" onClose={() => setPalette(false)} go={go} openAsset={openAsset} />}
       </AnimatePresence>
     </div>

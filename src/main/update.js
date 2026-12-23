@@ -1,5 +1,6 @@
 // Update check against the public GitHub releases, a verified download, and
-// the install: the new app is copied next to the running one, the two trade
+// the install. The window asks for the download as soon as a check finds
+// something, so it is usually ready before anyone looks: the new app is copied next to the running one, the two trade
 // places, and the app reopens. Where that isn't possible (no write access, or
 // running straight from the DMG) the DMG opens for a manual install instead.
 import { app, ipcMain, net, shell } from 'electron'
@@ -39,20 +40,38 @@ async function check() {
     asset?.browser_download_url.startsWith(`https://github.com/${REPO}/releases/download/`) &&
     /^sha256:[0-9a-f]{64}$/.test(asset.digest)
   if (!valid || !isNewer(version, current)) return { current, version: null }
-  if (found?.version !== version) ready = null
+  if (ready && ready.version !== version) ready = null
   found = { version, url: asset.browser_download_url, sha256: asset.digest.slice(7), size: asset.size }
   // only the "what changed" bullets, not the install notes under them
   const notes = String(release.body || '').split('Good to know')[0].split('\n')
     .filter((l) => l.startsWith('- ')).map((l) => l.slice(2).trim())
-  return { current, version, notes, size: asset.size }
+  return { current, version, notes, size: asset.size, auto: await canReplaceSelf() }
+}
+
+// Kept between launches, so closing the app before restarting into the update
+// doesn't mean downloading it again.
+const updatesDir = () => path.join(app.getPath('userData'), 'updates')
+
+async function sha256Of(file) {
+  const hash = createHash('sha256')
+  for await (const chunk of fs.createReadStream(file)) hash.update(chunk)
+  return hash.digest('hex')
 }
 
 async function download(onProgress) {
   const { version, url, sha256, size } = found
-  const dir = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'mc-clips-update-'))
+  const dir = updatesDir()
   const file = path.join(dir, `MC-Clips-Organizer-${version}.dmg`)
+  if (fs.existsSync(file) && await sha256Of(file) === sha256) {
+    ready = { version, file }
+    return
+  }
+  // anything else in there is an older version or half a download
+  await fs.promises.rm(dir, { recursive: true, force: true })
+  await fs.promises.mkdir(dir, { recursive: true })
+  const part = `${file}.part`
   const hash = createHash('sha256')
-  const out = await fs.promises.open(file, 'w')
+  const out = await fs.promises.open(part, 'w')
   try {
     const res = await net.fetch(url)
     if (!res.ok) throw new Error(`GitHub answered ${res.status}`)
@@ -72,6 +91,7 @@ async function download(onProgress) {
     throw err
   }
   await out.close()
+  await fs.promises.rename(part, file)
   ready = { version, file }
 }
 
@@ -85,6 +105,12 @@ function ownBundle() {
   return bundle
 }
 
+async function canReplaceSelf() {
+  const bundle = ownBundle()
+  if (!bundle) return false
+  return fs.promises.access(path.dirname(bundle), fs.constants.W_OK).then(() => true, () => false)
+}
+
 const plist = async (bundle, key) =>
   (await sh('/usr/bin/plutil', ['-extract', key, 'raw', path.join(bundle, 'Contents/Info.plist')])).stdout.trim()
 
@@ -94,7 +120,7 @@ async function replaceSelf({ version, file }) {
   if (!current) throw new Error('the app cannot replace itself from here')
   // a folder beside the app, so that swapping is a rename and can't half-finish
   const stage = await fs.promises.mkdtemp(path.join(path.dirname(current), STAGE))
-  const mount = path.join(path.dirname(file), 'mount')
+  const mount = await fs.promises.mkdtemp(path.join(app.getPath('temp'), 'mc-clips-update-'))
   const fresh = path.join(stage, 'new.app')
   const old = path.join(stage, 'old.app')
   let mounted = false
@@ -120,6 +146,7 @@ async function replaceSelf({ version, file }) {
     throw err
   } finally {
     if (mounted) await sh('/usr/bin/hdiutil', ['detach', '-force', mount]).catch(() => {})
+    await fs.promises.rmdir(mount).catch(() => {})
   }
   await fs.promises.rm(path.dirname(file), { recursive: true, force: true }).catch(() => {})
   return current
@@ -132,8 +159,13 @@ function reopen(bundle) {
   spawn('/bin/sh', ['-c', script, 'reopen', String(process.pid), bundle], { detached: true, stdio: 'ignore' }).unref()
 }
 
-// The replaced version stays until the new one has started, then goes.
+// The replaced version stays until the new one has started, then goes. So does
+// a download that has been installed by now, whichever way that happened.
 async function removeOldVersion() {
+  for (const f of await fs.promises.readdir(updatesDir()).catch(() => [])) {
+    const version = f.match(/(\d+\.\d+\.\d+)\.dmg$/)?.[1]
+    if (version && !isNewer(version, app.getVersion())) await fs.promises.rm(path.join(updatesDir(), f), { force: true })
+  }
   const bundle = ownBundle()
   if (!bundle) return
   const dir = path.dirname(bundle)
@@ -151,10 +183,16 @@ export function registerUpdateIpc() {
   })
   ipcMain.handle('update:download', async (e) => {
     if (!found) return false
-    if (ready?.version === found.version && fs.existsSync(ready.file)) return true
+    if (ready && !fs.existsSync(ready.file)) ready = null
     const send = (p) => { if (!e.sender.isDestroyed()) e.sender.send('update:progress', p) }
-    downloading ||= download(send).finally(() => { downloading = null })
-    try { await downloading; return true } catch (err) { console.error('Update download failed:', err); return false }
+    try {
+      // a newer release can turn up while an older one is still coming in
+      while (ready?.version !== found.version) {
+        downloading ||= download(send).finally(() => { downloading = null })
+        await downloading
+      }
+      return true
+    } catch (err) { console.error('Update download failed:', err); return false }
   })
   // true: replaced, and the app is closing to reopen as the new version
   ipcMain.handle('update:install', async () => {

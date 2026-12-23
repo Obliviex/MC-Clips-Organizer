@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
-import { Download } from 'lucide-react'
+import { Download, RotateCw } from 'lucide-react'
 import { Modal } from './ui.jsx'
 import { formatSize } from '../lib.js'
 
 // step: offer -> loading -> installing, then the app reopens by itself.
+// ready: already downloaded in the background. now: skip the offer, the click on
+// "Restart to update" was the yes.
 // failed can be retried; manual is for when the app can't replace itself.
-export default function Update({ info, onClose }) {
-  const [step, setStep] = useState('offer')
+export default function Update({ info, ready, now, onClose }) {
+  const [step, setStep] = useState(now ? 'installing' : 'offer')
   const [percent, setPercent] = useState(0)
   const open = useRef(true)
   useEffect(() => window.api.onUpdateProgress(setPercent), [])
@@ -14,13 +16,19 @@ export default function Update({ info, onClose }) {
 
   const update = async () => {
     setPercent(0)
-    setStep('loading')
+    setStep(ready ? 'installing' : 'loading')
     if (!await window.api.downloadUpdate()) return setStep('failed')
     // closed meanwhile: keep the download, but don't quit on someone who chose Later
     if (!open.current) return
     setStep('installing')
     if (!await window.api.installUpdate()) setStep('manual')
   }
+  const started = useRef(false)
+  useEffect(() => {
+    if (!now || started.current) return
+    started.current = true
+    update()
+  }, [])
   const manual = async () => { if (!await window.api.openUpdate()) setStep('failed') }
   const busy = step === 'loading' || step === 'installing'
 
@@ -45,7 +53,7 @@ export default function Update({ info, onClose }) {
         <button className="btn" disabled={step === 'installing'} onClick={onClose}>Later</button>
         {step === 'manual'
           ? <button className="btn primary" onClick={manual}>Quit and open the update</button>
-          : <button className="btn primary" disabled={busy} onClick={update}><Download size={16} /> {step === 'failed' ? 'Try again' : `Update now (${formatSize(info.size)})`}</button>}
+          : <button className="btn primary" disabled={busy} onClick={update}>{ready ? <RotateCw size={16} /> : <Download size={16} />} {step === 'failed' ? 'Try again' : ready ? 'Restart to update' : `Update now (${formatSize(info.size)})`}</button>}
       </footer>
     </Modal>
   )

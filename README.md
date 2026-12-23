@@ -4,7 +4,7 @@ A local-only desktop app for organizing Minecraft clips, thumbnails, music,
 SFX, and other media into a browsable library.
 Download it at https://mcclipsorganizer.github.io. Built with Electron + Vite +
 React + SQLite (better-sqlite3). No web server, no auth — everything lives on
-your machine. It only goes online to look for new versions.
+your machine. It only goes online to look for new versions and download them.
 
 ## Requirements
 
