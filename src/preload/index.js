@@ -9,6 +9,11 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('hub:import-progress', fn)
     return () => ipcRenderer.removeListener('hub:import-progress', fn)
   },
+  onLibraryChanged: (cb) => {
+    const fn = () => cb()
+    ipcRenderer.on('hub:library-changed', fn)
+    return () => ipcRenderer.removeListener('hub:library-changed', fn)
+  },
   listAssets: (type) => ipcRenderer.invoke('hub:list-assets', type),
   updateAssets: (ids, fields) => ipcRenderer.invoke('hub:update-assets', ids, fields),
   tagAssets: (ids, name) => ipcRenderer.invoke('hub:tag-assets', ids, name),

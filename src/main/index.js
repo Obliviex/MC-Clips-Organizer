@@ -3,14 +3,14 @@ import path from 'node:path'
 import fs from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { initDb } from './db.mjs'
-import { addFiles, typeForFile, probeDuration, MEDIA_EXTENSIONS } from './scan.js'
+import { addFiles, fillDurations, typeForFile, probeDuration, MEDIA_EXTENSIONS } from './scan.js'
 import { registerMediaProtocol, clearMediaCache } from './media.js'
 import { registerUpdateIpc } from './update.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 // Apps opened from Finder don't inherit the shell PATH, so Homebrew's ffmpeg
-// would not be found without this.
+// (only a fallback, see ffmpeg.js) would not be found without this.
 if (process.platform === 'darwin') {
   process.env.PATH = [process.env.PATH, '/opt/homebrew/bin', '/usr/local/bin'].filter(Boolean).join(':')
 }
@@ -361,6 +361,9 @@ app.whenReady().then(() => {
   registerIpc()
   registerUpdateIpc()
   createWindow()
+  fillDurations(db).then((n) => {
+    if (n) BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('hub:library-changed'))
+  })
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

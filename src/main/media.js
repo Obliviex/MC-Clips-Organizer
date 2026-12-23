@@ -1,8 +1,8 @@
 import { protocol } from 'electron'
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile } from 'node:child_process'
 import { Readable } from 'node:stream'
+import { runTool } from './ffmpeg.js'
 
 const MIME = {
   '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.mkv': 'video/x-matroska',
@@ -70,18 +70,15 @@ const DIRECT_EXT = new Set([
 ])
 
 // Write to a temp name first so an interrupted run never leaves a broken cache file.
-function ffmpegTo(out, args, timeout) {
+async function ffmpegTo(out, args, timeout) {
   const tmp = out.replace(/(\.\w+)$/, '.part$1')
-  return new Promise((resolve) => {
-    execFile('ffmpeg', ['-y', ...args, tmp], { timeout }, (err) => {
-      if (!err && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
-        fs.renameSync(tmp, out)
-        return resolve(out)
-      }
-      fs.rmSync(tmp, { force: true })
-      resolve(null)
-    })
-  })
+  const ran = await runTool('ffmpeg', ['-y', ...args, tmp], timeout)
+  if (ran != null && fs.existsSync(tmp) && fs.statSync(tmp).size > 0) {
+    fs.renameSync(tmp, out)
+    return out
+  }
+  fs.rmSync(tmp, { force: true })
+  return null
 }
 
 // Remux unsupported containers (mkv/avi/wmv/ts/flv...) to a cached mp4.

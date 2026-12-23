@@ -1,6 +1,7 @@
 import { memo, useRef, useState } from 'react'
 import { Play, Pause, Check, ImageOff } from 'lucide-react'
 import AudioArt from './AudioArt.jsx'
+import Thumb from './Thumb.jsx'
 import { baseName, formatSize, formatTime, isAudio, mediaUrl, TYPE } from '../lib.js'
 
 function Visual({ asset }) {
@@ -14,7 +15,7 @@ function Visual({ asset }) {
       onMouseEnter={() => { if (clip && asset.available) timer.current = setTimeout(() => setPreview(true), 250) }}
       onMouseLeave={() => { clearTimeout(timer.current); setPreview(false) }}>
       {broken || !asset.available ? <Icon className="frame-icon" size={26} strokeWidth={1.4} />
-        : <img src={mediaUrl(asset.id, 'thumb')} alt="" loading="lazy" draggable={false} onError={() => setBroken(true)} />}
+        : <Thumb id={asset.id} onFail={() => setBroken(true)} />}
       {preview && <video src={mediaUrl(asset.id, 'play')} muted loop autoPlay playsInline />}
       {clip && asset.duration != null && <span className="duration">{formatTime(asset.duration)}</span>}
     </div>

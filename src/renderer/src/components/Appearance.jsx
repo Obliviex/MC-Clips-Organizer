@@ -109,6 +109,7 @@ export default function Appearance({ value, onChange, userFonts, setUserFonts, n
           <button className="btn" disabled={checking} onClick={lookForUpdate}>Check for updates</button>
           {version && <span>You have version {version}</span>}
         </div>
+        <p className="quiet licenses">Video previews use FFmpeg, included under the LGPL 2.1 license.</p>
       </section>
     </div>
   )

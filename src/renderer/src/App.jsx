@@ -45,6 +45,7 @@ export default function App() {
     setProjects(p)
   }, [])
   useEffect(() => { refresh() }, [refresh])
+  useEffect(() => window.api.onLibraryChanged(refresh), [refresh])
   // files may have been moved in Finder while the app was in the background
   useEffect(() => {
     window.addEventListener('focus', refresh)

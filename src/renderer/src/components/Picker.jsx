@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import Thumb from './Thumb.jsx'
 import { Check, Search, X } from 'lucide-react'
 import { IconBtn, Modal } from './ui.jsx'
-import { baseName, isAudio, mediaUrl, plural, TYPE, TYPES } from '../lib.js'
+import { baseName, isAudio, plural, TYPE, TYPES } from '../lib.js'
 
 // Choose existing library files to attach to a project or script.
 export default function Picker({ title, assets, exclude, onPick, onClose }) {
@@ -46,7 +47,7 @@ export function MiniThumb({ asset }) {
   return (
     <span className="mini" style={{ '--c': tint }}>
       {isAudio(asset) || bad || !asset.available ? <Icon size={15} />
-        : <img src={mediaUrl(asset.id, 'thumb')} alt="" loading="lazy" onError={() => setBad(true)} />}
+        : <Thumb id={asset.id} onFail={() => setBad(true)} />}
     </span>
   )
 }

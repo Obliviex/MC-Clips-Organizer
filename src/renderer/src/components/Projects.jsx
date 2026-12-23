@@ -1,15 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowLeft, Copy, FileText, Plus, Trash2, X, AlertTriangle, Clapperboard } from 'lucide-react'
 import { EmptyState, IconBtn } from './ui.jsx'
+import Thumb from './Thumb.jsx'
 import DropSquare from './DropSquare.jsx'
 import Picker from './Picker.jsx'
 import AssetCard from './AssetCard.jsx'
-import { creditLine, mediaUrl, plural, TYPES } from '../lib.js'
+import { creditLine, plural, TYPES } from '../lib.js'
 
 function Cover({ project }) {
   const [bad, setBad] = useState(false)
   return project.cover_id && !bad
-    ? <div className="frame"><img src={mediaUrl(project.cover_id, 'thumb')} alt="" onError={() => setBad(true)} /></div>
+    ? <div className="frame"><Thumb id={project.cover_id} onFail={() => setBad(true)} /></div>
     : <div className="frame"><Clapperboard className="frame-icon" size={30} strokeWidth={1.4} /></div>
 }
 

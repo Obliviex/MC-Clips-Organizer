@@ -2,6 +2,7 @@ node_modules/
 release/
 out/
 dist/
+vendor/
 .env
 .env.local
 

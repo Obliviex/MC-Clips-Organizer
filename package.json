@@ -1,6 +1,6 @@
 {
   "name": "mc-content-hub",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Local desktop app for organizing Minecraft clips, thumbnails, music, and SFX",
   "main": "./out/main/index.js",
   "author": "",
@@ -10,9 +10,10 @@
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build",
     "start": "env -u ELECTRON_RUN_AS_NODE electron-vite preview",
-    "dist": "npm run build && electron-builder",
+    "dist": "test -x vendor/ffmpeg/ffmpeg || npm run ffmpeg; npm run build && electron-builder",
     "seed": "ELECTRON_RUN_AS_NODE=1 electron scripts/seed.mjs",
-    "postinstall": "electron-builder install-app-deps"
+    "postinstall": "electron-builder install-app-deps",
+    "ffmpeg": "scripts/build-ffmpeg.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -49,8 +50,24 @@
     "mac": {
       "category": "public.app-category.video",
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64"
+          ]
+        }
+      ],
+      "extraResources": [
+        {
+          "from": "vendor/ffmpeg",
+          "to": "ffmpeg"
+        }
       ]
     },
     "win": {

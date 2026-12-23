@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { execFile, spawnSync } from 'node:child_process'
+import { runTool } from './ffmpeg.js'
 
 const TYPE_BY_EXT = {
   // video
@@ -37,36 +37,27 @@ function walk(dir, out = []) {
   return out
 }
 
-let ffprobeChecked = false
-let ffprobeAvailable = false
-
-export function hasFfprobe() {
-  if (!ffprobeChecked) {
-    ffprobeChecked = true
-    try {
-      ffprobeAvailable =
-        spawnSync('ffprobe', ['-version'], { timeout: 3000 }).status === 0
-    } catch {
-      ffprobeAvailable = false
-    }
-  }
-  return ffprobeAvailable
+export async function probeDuration(filePath) {
+  const out = await runTool(
+    'ffprobe',
+    ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', filePath],
+    15000
+  )
+  const d = parseFloat(out)
+  return Number.isFinite(d) ? d : null
 }
 
-export function probeDuration(filePath) {
-  return new Promise((resolve) => {
-    if (!hasFfprobe()) return resolve(null)
-    execFile(
-      'ffprobe',
-      ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', filePath],
-      { timeout: 15000 },
-      (err, stdout) => {
-        if (err) return resolve(null)
-        const d = parseFloat(stdout.trim())
-        resolve(Number.isFinite(d) ? d : null)
-      }
-    )
-  })
+// Files added before ffmpeg was built in may have no length yet.
+export async function fillDurations(db) {
+  const rows = db.prepare("SELECT id, path FROM assets WHERE duration IS NULL AND type != 'thumbnail'").all()
+  const save = db.prepare('UPDATE assets SET duration = ? WHERE id = ?')
+  let filled = 0
+  for (const { id, path: file } of rows) {
+    if (!fs.existsSync(file)) continue
+    const d = await probeDuration(file)
+    if (d != null) filled += save.run(d, id).changes
+  }
+  return filled
 }
 
 // Decide which kind of audio a file is. Order: the shelf it was dropped on,
