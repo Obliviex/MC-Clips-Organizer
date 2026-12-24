@@ -82,9 +82,19 @@ export default function App() {
     return r
   }, [])
   useEffect(() => {
-    checkUpdate()
-    const t = setInterval(checkUpdate, 6 * 3600e3)
-    return () => clearInterval(t)
+    let last = 0
+    const check = () => { last = Date.now(); checkUpdate() }
+    // coming back to the window checks too, but not on every switch between apps
+    const onFocus = () => { if (Date.now() - last >= 10 * 60e3) check() }
+    check()
+    const t = setInterval(check, 3600e3)
+    window.addEventListener('online', check)
+    window.addEventListener('focus', onFocus)
+    return () => {
+      clearInterval(t)
+      window.removeEventListener('online', check)
+      window.removeEventListener('focus', onFocus)
+    }
   }, [checkUpdate])
 
   // Rest the moving backdrop while another app is in front (e.g. your editor).
