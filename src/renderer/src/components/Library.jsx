@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { ChevronDown, Search, X, Check, Trash2 } from 'lucide-react'
+import { ChevronDown, Search, X, Check, Trash2, Heart } from 'lucide-react'
 import AssetCard from './AssetCard.jsx'
 import DropSquare from './DropSquare.jsx'
-import { EmptyState, TagInput } from './ui.jsx'
+import { EmptyState, HeartBtn, TagInput } from './ui.jsx'
 import { AUDIO_TYPES, formatSize, isAudio, plural, TYPE, TYPES } from '../lib.js'
 
 const HEAD = {
@@ -21,6 +21,7 @@ const SORTS = {
   newest: ['Newest first', (a, b) => b.id - a.id],
   oldest: ['Oldest first', (a, b) => a.id - b.id],
   name: ['Name', (a, b) => a.filename.localeCompare(b.filename, undefined, { numeric: true })],
+  rated: ['Best rated', (a, b) => b.rating - a.rating || b.favorite - a.favorite || b.id - a.id],
   longest: ['Longest', (a, b) => (b.duration || 0) - (a.duration || 0)],
   largest: ['Largest', (a, b) => (b.size || 0) - (a.size || 0)]
 }
@@ -30,7 +31,7 @@ const loadClosed = () => {
 }
 
 export default function Library({ assets, tagMap, allTags, projects, view, setView, importFiles, refresh, notify, openAsset, player }) {
-  const { type, q, tag, sort, unused } = view
+  const { type, q, tag, sort, unused, favorite, stars } = view
   const set = (patch) => setView((v) => ({ ...v, ...patch }))
   const [selected, setSelected] = useState(() => new Set())
   const [closed, setClosed] = useState(loadClosed)
@@ -49,11 +50,13 @@ export default function Library({ assets, tagMap, allTags, projects, view, setVi
       .filter((a) =>
         (type === 'all' || a.type === type) &&
         (!unused || !a.used) &&
+        (!favorite || a.favorite) &&
+        a.rating >= stars &&
         (!tag || tagMap[a.id]?.includes(tag)) &&
         (!needle || a.filename.toLowerCase().includes(needle) || a.artist?.toLowerCase().includes(needle) ||
           tagMap[a.id]?.some((t) => t.includes(needle))))
       .sort(SORTS[sort][1])
-  }, [assets, tagMap, type, q, tag, sort, unused])
+  }, [assets, tagMap, type, q, tag, sort, unused, favorite, stars])
 
   // In "Everything" the shelves are grouped, so keep one order for viewer
   // arrows and shift-select that matches what is on screen.
@@ -101,12 +104,13 @@ export default function Library({ assets, tagMap, allTags, projects, view, setVi
       {list.map((a, i) => (
         <AssetCard key={a.id} index={i} asset={a} tags={tagMap[a.id] || []} selected={selected.has(a.id)} selecting={selected.size > 0}
           playing={player.playing && player.asset?.id === a.id} onPlay={player.toggle}
-          onOpen={() => openAsset(a, ordered.map((x) => x.id))} onSelect={pick} />
+          onOpen={() => openAsset(a, ordered.map((x) => x.id))} onSelect={pick}
+          onFavorite={async () => { await window.api.updateAssets([a.id], { favorite: !a.favorite }); refresh() }} />
       ))}
     </div>
   )
 
-  const filtered = q || tag || unused
+  const filtered = q || tag || unused || favorite || stars
   const label = type === 'all' ? null : TYPE[type]
   const summary = `${plural(stats[type].n, label ? label.one : 'file')}${stats[type].n ? `, ${formatSize(stats[type].size)}` : ''}`
 
@@ -145,7 +149,15 @@ export default function Library({ assets, tagMap, allTags, projects, view, setVi
                 onClick={() => set({ tag: tag === t ? null : t })}>{t}</button>
             ))}
           </div>
+          <button className={`chip heart-chip${favorite ? ' on' : ''}`} aria-pressed={favorite} onClick={() => set({ favorite: !favorite })}>
+            <Heart size={13} fill={favorite ? 'currentColor' : 'none'} /> Favorites
+          </button>
           <button className={`chip${unused ? ' on' : ''}`} aria-pressed={unused} onClick={() => set({ unused: !unused })}>Not used yet</button>
+          <select value={stars} onChange={(e) => set({ stars: +e.target.value })} aria-label="Rating">
+            <option value={0}>Any rating</option>
+            {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{'★'.repeat(n)} and up</option>)}
+            <option value={5}>★★★★★</option>
+          </select>
           <select value={sort} onChange={(e) => set({ sort: e.target.value })} aria-label="Sort by">
             {Object.entries(SORTS).map(([k, [l]]) => <option key={k} value={k}>{l}</option>)}
           </select>
@@ -155,7 +167,7 @@ export default function Library({ assets, tagMap, allTags, projects, view, setVi
       {shown.length === 0 ? (
         filtered ? (
           <EmptyState icon={Search} title="Nothing matches those filters">
-            <button className="btn" onClick={() => set({ q: '', tag: null, unused: false })}>Clear filters</button>
+            <button className="btn" onClick={() => set({ q: '', tag: null, unused: false, favorite: false, stars: 0 })}>Clear filters</button>
           </EmptyState>
         ) : (
           <EmptyState icon={label?.icon} title={label ? `No ${label.label.toLowerCase()} yet` : 'Your library is empty'}
@@ -193,11 +205,22 @@ function BulkBar({ ids, assets, allTags, projects, refresh, notify, clear, selec
   const n = plural(ids.length, 'file')
   const run = async (fn, msg) => { await fn(); await refresh(); notify(msg) }
   const allUsed = items.every((a) => a.used)
+  const allFavorite = items.every((a) => a.favorite)
   return (
     <motion.div className="bulk" role="toolbar" aria-label="Actions for selected files" style={{ x: '-50%' }}
       initial={{ y: 40, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: 40, opacity: 0 }} transition={GLIDE}>
       <strong>{ids.length} selected</strong>
       <button className="btn small" onClick={selectAll}>Select all</button>
+      <HeartBtn on={allFavorite} label="Favorite the selected files" onClick={() => run(() => window.api.updateAssets(ids, { favorite: !allFavorite }),
+        allFavorite ? `Removed ${n} from favorites` : `Added ${n} to favorites`)} />
+      <select value="" aria-label="Rate" onChange={(e) => {
+        const rating = +e.target.value
+        run(() => window.api.updateAssets(ids, { rating }), rating ? `Rated ${n} ${plural(rating, 'star')}` : `Cleared the rating of ${n}`)
+      }}>
+        <option value="" disabled>Rate</option>
+        {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{'★'.repeat(r)}</option>)}
+        <option value={0}>No rating</option>
+      </select>
       <TagInput allTags={allTags} placeholder="Tag them" onAdd={(t) => run(() => window.api.tagAssets(ids, t), `Tagged ${n} “${t.toLowerCase()}”`)} />
       {projects.length > 0 && (
         <select value="" aria-label="Add to project" onChange={(e) => {
@@ -221,7 +244,7 @@ function BulkBar({ ids, assets, allTags, projects, refresh, notify, clear, selec
         <Check size={14} /> {allUsed ? 'Mark not used' : 'Mark used'}
       </button>
       <button className="btn small danger" onClick={() => {
-        if (!confirm(`Remove ${n} from your library?\n\nThe files stay on your disk, but their tags and credits here are lost.`)) return
+        if (!confirm(`Remove ${n} from your library?\n\nThe files stay on your disk, but their tags, ratings and credits here are lost.`)) return
         clear()
         run(() => window.api.deleteAssets(ids), `Removed ${n} from the library`)
       }}><Trash2 size={14} /> Remove</button>

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { X, ChevronLeft, ChevronRight, FolderOpen, Trash2, Play, Pause, Link2, Copy } from 'lucide-react'
 import AudioArt from './AudioArt.jsx'
-import { IconBtn, Modal, Tag, TagInput } from './ui.jsx'
+import { HeartBtn, IconBtn, Modal, Stars, Tag, TagInput } from './ui.jsx'
 import { AUDIO_TYPES, baseName, creditLine, formatSize, formatTime, isAudio, isTyping, mediaUrl, parseDate, TYPE } from '../lib.js'
 
 export default function Inspector({ asset, step, onClose, tags, allTags, projects, refresh, notify, player }) {
@@ -27,6 +27,7 @@ export default function Inspector({ asset, step, onClose, tags, allTags, project
     return () => window.removeEventListener('keydown', onKey)
   }, [step])
 
+  const update = async (fields) => { await window.api.updateAssets([asset.id], fields); refresh() }
   const relink = async () => {
     const r = await window.api.relink(asset.id)
     if (r.ok) { await refresh(); notify('File found again') } else if (r.error) notify(r.error)
@@ -67,8 +68,13 @@ export default function Inspector({ asset, step, onClose, tags, allTags, project
             `added ${parseDate(asset.created_at).toLocaleDateString()}`].filter(Boolean).join(' · ')}
         </p>
 
+        <div className="rate">
+          <Stars value={asset.rating} onChange={(rating) => update({ rating })} />
+          <HeartBtn on={asset.favorite} size={20} onClick={() => update({ favorite: !asset.favorite })} />
+        </div>
+
         <label className="switch">
-          <input type="checkbox" checked={!!asset.used} onChange={async (e) => { await window.api.updateAssets([asset.id], { used: e.target.checked }); refresh() }} />
+          <input type="checkbox" checked={!!asset.used} onChange={(e) => update({ used: e.target.checked })} />
           <span>Used in a video</span>
         </label>
 
@@ -78,7 +84,7 @@ export default function Inspector({ asset, step, onClose, tags, allTags, project
             <div className="seg">
               {AUDIO_TYPES.map((t) => (
                 <button key={t} className={asset.type === t ? 'on' : ''} aria-pressed={asset.type === t}
-                  onClick={async () => { await window.api.updateAssets([asset.id], { type: t }); refresh() }}>{TYPE[t].label}</button>
+                  onClick={() => update({ type: t })}>{TYPE[t].label}</button>
               ))}
             </div>
           </fieldset>
@@ -117,7 +123,7 @@ export default function Inspector({ asset, step, onClose, tags, allTags, project
             <FolderOpen size={14} /> {window.api.platform === 'darwin' ? 'Show in Finder' : 'Show in folder'}
           </button>
           <button className="btn small danger" onClick={async () => {
-            if (!confirm(`Remove “${asset.filename}” from your library?\n\nThe file stays on your disk, but its tags and credits here are lost.`)) return
+            if (!confirm(`Remove “${asset.filename}” from your library?\n\nThe file stays on your disk, but its tags, rating and credits here are lost.`)) return
             onClose()
             await window.api.deleteAssets([asset.id])
             refresh()

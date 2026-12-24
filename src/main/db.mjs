@@ -12,7 +12,9 @@ CREATE TABLE IF NOT EXISTS assets (
   size INTEGER,
   duration REAL,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  used INTEGER NOT NULL DEFAULT 0
+  used INTEGER NOT NULL DEFAULT 0,
+  favorite INTEGER NOT NULL DEFAULT 0,
+  rating INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS tags (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -72,6 +74,11 @@ export function initDb(dbPath) {
   db.pragma('journal_mode = WAL')
   db.pragma('foreign_keys = ON')
   db.exec(SCHEMA)
+  // libraries made before 1.5.0
+  const columns = db.pragma('table_info(assets)').map((c) => c.name)
+  for (const name of ['favorite', 'rating']) {
+    if (!columns.includes(name)) db.exec(`ALTER TABLE assets ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`)
+  }
   return db
 }
 

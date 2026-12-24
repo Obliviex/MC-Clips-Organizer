@@ -6,6 +6,7 @@ import { initDb } from './db.mjs'
 import { addFiles, fillDurations, typeForFile, probeDuration, MEDIA_EXTENSIONS } from './scan.js'
 import { registerMediaProtocol, clearMediaCache } from './media.js'
 import { registerUpdateIpc } from './update.js'
+import { startPro } from '@pro/main.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
@@ -25,6 +26,7 @@ protocol.registerSchemesAsPrivileged([
 
 let db
 let cacheDir
+let pro
 
 // electron-vite emits the preload as .mjs in ESM projects
 const preloadPath = ['index.mjs', 'index.js']
@@ -88,12 +90,14 @@ function registerIpc() {
   // `typeHint` is the shelf the files were dropped on (see resolveType in scan.js).
   ipcMain.handle('hub:add-files', async (e, paths, typeHint) => {
     if (!Array.isArray(paths)) throw new Error('invalid paths')
-    return addFiles(db, paths.filter((p) => typeof p === 'string'), {
+    const result = await addFiles(db, paths.filter((p) => typeof p === 'string'), {
       typeHint: ASSET_TYPES.includes(typeHint) ? typeHint : null,
       onProgress: (done, total) => {
         if (!e.sender.isDestroyed()) e.sender.send('hub:import-progress', { done, total })
       }
     })
+    pro.added()
+    return result
   })
 
   ipcMain.handle('hub:list-assets', (_e, type) => {
@@ -109,6 +113,7 @@ function registerIpc() {
     const stmt = db.prepare('DELETE FROM assets WHERE id = ?')
     let n = 0
     for (const id of ids) {
+      pro.removing(Number(id))
       n += stmt.run(Number(id)).changes
       clearMediaCache(cacheDir, Number(id))
     }
@@ -119,8 +124,9 @@ function registerIpc() {
   // music, sfx and audio, but a video can't become a thumbnail.
   ipcMain.handle('hub:update-assets', (_e, ids, fields) => {
     if (!Array.isArray(ids)) throw new Error('invalid ids')
-    const { type, used } = fields || {}
+    const { type, used, favorite, rating } = fields || {}
     if (type !== undefined && !AUDIO_TYPES.includes(type)) throw new Error('invalid type')
+    if (rating !== undefined && !(Number.isInteger(rating) && rating >= 0 && rating <= 5)) throw new Error('invalid rating')
     db.transaction(() => {
       for (const id of ids) {
         if (type !== undefined) {
@@ -130,6 +136,12 @@ function registerIpc() {
         }
         if (used !== undefined) {
           db.prepare('UPDATE assets SET used = ? WHERE id = ?').run(used ? 1 : 0, id)
+        }
+        if (favorite !== undefined) {
+          db.prepare('UPDATE assets SET favorite = ? WHERE id = ?').run(favorite ? 1 : 0, id)
+        }
+        if (rating !== undefined) {
+          db.prepare('UPDATE assets SET rating = ? WHERE id = ?').run(rating, id)
         }
       }
     })()
@@ -360,6 +372,7 @@ app.whenReady().then(() => {
   registerMediaProtocol(db, cacheDir)
   registerIpc()
   registerUpdateIpc()
+  pro = startPro({ db })
   createWindow()
   fillDurations(db).then((n) => {
     if (n) BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('hub:library-changed'))
@@ -369,6 +382,8 @@ app.whenReady().then(() => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()
   })
 })
+
+app.on('will-quit', () => pro?.stop())
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

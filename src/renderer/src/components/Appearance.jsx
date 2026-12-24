@@ -7,7 +7,7 @@ function Slider({ label, shown, ...input }) {
   return <label className="slider">{label}<output>{shown}</output><input type="range" aria-valuetext={shown} {...input} /></label>
 }
 
-export default function Appearance({ value, onChange, userFonts, setUserFonts, notify, version, checkUpdate, onUpdate }) {
+export default function Appearance({ value, onChange, userFonts, setUserFonts, notify, version, checkUpdate, onUpdate, pro }) {
   const [checking, setChecking] = useState(false)
   const lookForUpdate = async () => {
     setChecking(true)
@@ -102,6 +102,8 @@ export default function Appearance({ value, onChange, userFonts, setUserFonts, n
           </label>
         </div>
       </section>
+
+      {pro}
 
       <section>
         <h2>Updates</h2>

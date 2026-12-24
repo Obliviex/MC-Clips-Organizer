@@ -56,6 +56,8 @@ src/
     scan.js   recursive folder scan + ffprobe duration probing
   preload/    contextBridge → window.api (contextIsolation on,
               nodeIntegration off)
+  free/       stand-ins for the paid features, which aren't in this repository;
+              building this code gives you the free app
   renderer/   React UI; calls window.api.* over IPC
 scripts/
   seed.mjs    fake rows for testing

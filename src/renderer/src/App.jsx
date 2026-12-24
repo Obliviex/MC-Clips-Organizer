@@ -9,6 +9,7 @@ import CommandPalette from './components/CommandPalette.jsx'
 import Appearance from './components/Appearance.jsx'
 import Update from './components/Update.jsx'
 import Player from './components/Player.jsx'
+import { useProUi } from '@pro/ui.jsx'
 import { droppedPaths } from './components/DropSquare.jsx'
 import { applyAppearance, DEFAULTS, loadAppearance, themeOf } from './appearance.js'
 import { loadUserFonts } from './userFonts.js'
@@ -26,7 +27,7 @@ export default function App() {
   const [assets, setAssets] = useState(null)
   const [tagLinks, setTagLinks] = useState([])
   const [projects, setProjects] = useState([])
-  const [view, setView] = useState({ type: 'all', q: '', tag: null, sort: 'newest', unused: false })
+  const [view, setView] = useState({ type: 'all', q: '', tag: null, sort: 'newest', unused: false, favorite: false, stars: 0 })
   const [palette, setPalette] = useState(false)
   const [viewer, setViewer] = useState(null) // { id, ids } — ids is the list the arrows step through
   const [toast, setToast] = useState(null)
@@ -45,7 +46,6 @@ export default function App() {
     setProjects(p)
   }, [])
   useEffect(() => { refresh() }, [refresh])
-  useEffect(() => window.api.onLibraryChanged(refresh), [refresh])
   // files may have been moved in Finder while the app was in the background
   useEffect(() => {
     window.addEventListener('focus', refresh)
@@ -108,6 +108,13 @@ export default function App() {
     const t = setTimeout(() => setToast(null), 3500)
     return () => clearTimeout(t)
   }, [toast])
+
+  // `result` is set when files were added without anyone asking (watched folders)
+  useEffect(() => window.api.onLibraryChanged(async (result) => {
+    await refresh()
+    if (result) notify(importMessage(result))
+  }), [refresh, notify])
+  const pro = useProUi({ notify })
 
   const importFiles = useCallback(async (paths, typeHint) => {
     setImporting({ done: 0, total: 0 })
@@ -186,16 +193,16 @@ export default function App() {
       <Nav page={route.page} go={go} onSearch={() => setPalette(true)} update={updateStep && update} updateReady={updateStep === 'ready'}
         onUpdate={() => setUpdating(updateStep === 'ready' ? 'now' : 'offer')}
         onAddFiles={async () => { const p = await window.api.pickFiles(); if (p.length) importFiles(p) }}
-        onAddFolder={async () => { const f = await window.api.pickFolder(); if (f) importFiles([f]) }} />
+        onAddFolder={async () => { const f = await window.api.pickFolder(); if (f) importFiles([f]) }} extras={pro.menu} />
       <main ref={mainRef}>
         <motion.div key={route.page + (route.page === 'projects' ? route.id : '')} className="view"
           initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0, transitionEnd: { transform: 'none' } }}
           transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}>
         {route.page === 'library' && <Library {...shared} view={view} setView={setView} />}
-        {route.page === 'scripts' && <Scripts {...shared} openId={route.id} />}
+        {route.page === 'scripts' && <Scripts {...shared} openId={route.id} tool={pro.script} />}
         {route.page === 'projects' && <Projects {...shared} openId={route.id} go={go} />}
           {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} userFonts={userFonts} setUserFonts={setUserFonts}
-            notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating('offer')} />}
+            notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating('offer')} pro={pro.settings} />}
         </motion.div>
       </main>
 
@@ -214,6 +221,7 @@ export default function App() {
         {viewed && <Inspector key="inspector" asset={viewed} step={viewer.ids.length > 1 ? step : null} onClose={() => setViewer(null)}
           tags={tagMap[viewed.id] || []} allTags={allTags} projects={projects} refresh={refresh} notify={notify} player={player} />}
         {updating && update && <Update key={`update-${updating}`} info={update} ready={updateStep === 'ready'} now={updating === 'now'} onClose={() => setUpdating(null)} />}
+        {pro.modal}
         {palette && <CommandPalette key="palette" onClose={() => setPalette(false)} go={go} openAsset={openAsset} />}
       </AnimatePresence>
     </div>

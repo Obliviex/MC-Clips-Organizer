@@ -1,4 +1,5 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { proApi } from '@pro/preload.js'
 
 contextBridge.exposeInMainWorld('api', {
   pickFolder: () => ipcRenderer.invoke('hub:pick-folder'),
@@ -10,7 +11,7 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('hub:import-progress', fn)
   },
   onLibraryChanged: (cb) => {
-    const fn = () => cb()
+    const fn = (_e, result) => cb(result)
     ipcRenderer.on('hub:library-changed', fn)
     return () => ipcRenderer.removeListener('hub:library-changed', fn)
   },
@@ -52,6 +53,8 @@ contextBridge.exposeInMainWorld('api', {
     ipcRenderer.on('update:progress', fn)
     return () => ipcRenderer.removeListener('update:progress', fn)
   },
+
+  ...proApi(ipcRenderer),
 
   platform: process.platform,
   getPathForFile: (file) => webUtils.getPathForFile(file),

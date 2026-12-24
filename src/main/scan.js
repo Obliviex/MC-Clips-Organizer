@@ -21,7 +21,7 @@ export function typeForFile(filename) {
   return TYPE_BY_EXT[ext] || null
 }
 
-function walk(dir, out = []) {
+export function walk(dir, out = []) {
   let entries
   try {
     entries = fs.readdirSync(dir, { withFileTypes: true })

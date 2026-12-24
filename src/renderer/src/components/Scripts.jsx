@@ -7,7 +7,7 @@ import { baseName, parseDate, plural } from '../lib.js'
 
 const countWords = (t) => t.trim().split(/\s+/).filter(Boolean).length
 
-export default function Scripts({ assets, projects, openId, importFiles, openAsset, refresh }) {
+export default function Scripts({ assets, projects, openId, importFiles, openAsset, refresh, tool }) {
   const [scripts, setScripts] = useState(null)
   const [draft, setDraft] = useState(null)
   const [attached, setAttached] = useState([])
@@ -114,6 +114,7 @@ export default function Scripts({ assets, projects, openId, importFiles, openAss
               <div><dt>Read aloud</dt><dd>{words === 0 ? '0 min' : mins < 1 ? `${Math.ceil(mins * 60)} sec` : `${Math.round(mins)} min`}</dd></div>
             </dl>
             <p className="quiet" role="status">{saved ? 'Saved' : 'Saving…'}</p>
+            {tool && <button className="btn small" disabled={!words} onClick={() => tool.onClick(draft)}><tool.icon size={14} /> {tool.label} {tool.badge && <span className="badge">{tool.badge}</span>}</button>}
             <fieldset>
               <legend>Project</legend>
               <select value={draft.project_id || ''} aria-label="Project" onChange={async (e) => { edit({ project_id: +e.target.value || null }); await flush(); refresh() }}>

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { X, Plus } from 'lucide-react'
+import { X, Plus, Star, Heart } from 'lucide-react'
 
 export function EmptyState({ icon: Icon, title, sub, children }) {
   return (
@@ -18,6 +18,28 @@ export function IconBtn({ icon: Icon, label, danger, size = 16, ...rest }) {
     <button className={`icon-btn${danger ? ' danger' : ''}`} title={label} aria-label={label} {...rest}>
       <Icon size={size} />
     </button>
+  )
+}
+
+export function HeartBtn({ on, onClick, label = 'Favorite', className = 'icon-btn', size = 18 }) {
+  return (
+    <button className={`${className} heart${on ? ' on' : ''}`} aria-pressed={!!on} aria-label={label} title={on ? 'Remove from favorites' : 'Add to favorites'} onClick={onClick}>
+      <Heart size={size} fill={on ? 'currentColor' : 'none'} />
+    </button>
+  )
+}
+
+// Clicking the current rating again clears it.
+export function Stars({ value, onChange }) {
+  return (
+    <div className="stars" role="group" aria-label="Rating">
+      {[1, 2, 3, 4, 5].map((n) => (
+        <button key={n} className={n <= value ? 'on' : ''} aria-pressed={n === value} aria-label={n === 1 ? '1 star' : `${n} stars`}
+          title={n === value ? 'Clear rating' : undefined} onClick={() => onChange(n === value ? 0 : n)}>
+          <Star size={20} fill="currentColor" strokeWidth={0} />
+        </button>
+      ))}
+    </div>
   )
 }
 

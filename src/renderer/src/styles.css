@@ -202,6 +202,22 @@ h1 { font-size: calc(clamp(32px, 3.6vw, 52px) * var(--size)); font-weight: calc(
 .card-play { position: absolute; top: 0; left: 0; right: 0; margin: 0 auto; width: 46px; height: 46px; margin-top: calc(28.1% - 23px); display: grid; place-items: center; border-radius: 50%; background: var(--accent); color: var(--on-accent); box-shadow: 0 4px 16px #0009; opacity: 0; transform: scale(.7); transition: opacity .2s, transform .4s var(--out); }
 .card:hover .card-play, .card-play:focus-visible { opacity: 1; transform: translateY(-5px); }
 .selecting .card-play { display: none; }
+.card-heart { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 9px; background: rgb(0 0 0 / .55); opacity: 0; transition: opacity .2s, transform .45s var(--out); }
+.card:hover .card-heart, .card-heart:focus-visible, .card-heart.on { opacity: 1; }
+.card:hover .card-heart { transform: translateY(-5px); }
+.selecting .card-heart:not(.on) { display: none; }
+.heart.on, .icon-btn.heart.on:hover { color: var(--accent-hi); }
+.heart.on svg { animation: beat .45s var(--out); }
+@keyframes beat { 40% { transform: scale(1.35); } }
+.heart-chip { display: inline-flex; align-items: center; gap: 6px; }
+.rated { display: inline-flex; align-items: center; gap: 3px; color: var(--accent-hi); font-weight: calc(400 + 200 * var(--weight) + var(--bold)); }
+.rate { display: flex; align-items: center; justify-content: space-between; }
+.stars { display: flex; margin-left: -5px; }
+.stars button { display: grid; padding: 5px; border-radius: 7px; color: var(--line-2); transition: color .15s, transform .35s var(--out); }
+.stars .on { color: var(--accent-hi); }
+.stars:hover button { color: var(--accent-hi); }
+.stars button:hover { transform: scale(1.18); }
+.stars button:hover ~ button { color: var(--line-2); }
 .removable { position: relative; min-width: 0; }
 .removable .check { display: none; }
 .removable > .icon-btn { position: absolute; right: 6px; top: 6px; width: 26px; height: 26px; background: rgb(0 0 0 / .7); opacity: 0; }
@@ -377,6 +393,7 @@ h1 { font-size: calc(clamp(32px, 3.6vw, 52px) * var(--size)); font-weight: calc(
   .split { grid-template-columns: 190px minmax(0, 1fr); gap: 20px; }
   .desk { grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; }
   .bulk { gap: 6px; padding-left: 12px; }
+  .toolbar .field { flex-basis: 170px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }

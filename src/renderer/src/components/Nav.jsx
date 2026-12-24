@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects'], ['appearance', 'Appearance']]
 const mac = window.api.platform === 'darwin'
 
-export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, update, updateReady, onUpdate }) {
+export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, extras, update, updateReady, onUpdate }) {
   const [menu, setMenu] = useState(false)
   const ref = useRef(null)
   useEffect(() => {
@@ -43,6 +43,9 @@ export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, updat
             exit={{ opacity: 0, y: -6, scale: 0.97 }} transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}>
             <button role="menuitem" onClick={() => { setMenu(false); onAddFiles() }}><FilePlus size={16} /> Choose files</button>
             <button role="menuitem" onClick={() => { setMenu(false); onAddFolder() }}><FolderPlus size={16} /> Choose a folder</button>
+            {extras.map(({ icon: Icon, label, badge, onClick }) => (
+              <button key={label} role="menuitem" onClick={() => { setMenu(false); onClick() }}><Icon size={16} /> {label} {badge && <span className="badge">{badge}</span>}</button>
+            ))}
           </motion.div>
         )}</AnimatePresence>
       </div>
