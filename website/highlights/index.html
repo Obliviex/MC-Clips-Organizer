@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Highlight finder: get the best clips out of a long recording</title>
+<meta name="description" content="A free tool that finds the loudest moments in your gameplay recording and saves them as clips. It runs in your browser and your video is never uploaded.">
+<link rel="canonical" href="https://mcclipsorganizer.github.io/highlights/">
+<meta name="theme-color" content="#000000">
+<link rel="icon" type="image/png" href="../img/icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a href="../">MC Clips Organizer</a>
+</header>
+<main>
+  <section id="intro">
+    <h1>Highlight finder</h1>
+    <p>Drop in a long recording. It listens for the moments that get loud, like shouting, laughing and explosions, and turns them into clips you can save.</p>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept="video/mp4,video/quicktime,.mp4,.mov,.m4v">
+      <strong>Drop a video here</strong>
+      <span>or click to choose one. MP4 or MOV.</span>
+    </label>
+    <p class="note">Your video stays on your computer. Nothing is uploaded.</p>
+  </section>
+
+  <section id="working" hidden>
+    <h2>Listening to <span id="working-name"></span></h2>
+    <progress id="progress" max="1" value="0" aria-label="Progress"></progress>
+    <button class="quiet" id="cancel">Cancel</button>
+  </section>
+
+  <p id="message" role="alert" hidden></p>
+
+  <section id="results" hidden>
+    <div class="bar">
+      <h2 id="summary" aria-live="polite"></h2>
+      <label>Clip length <select id="length"><option value="15">15 seconds</option><option value="30" selected>30 seconds</option><option value="60">1 minute</option></select></label>
+      <label>Find up to <select id="count"><option>5</option><option selected>10</option><option>20</option></select></label>
+      <label id="track-label" hidden>Listen to <select id="track"></select></label>
+      <button class="quiet" id="again">New video</button>
+    </div>
+    <div class="stage">
+      <div>
+        <video id="video" controls playsinline></video>
+        <div class="timeline" id="timeline"><canvas id="wave" aria-hidden="true"></canvas><div id="marks"></div><i id="head"></i></div>
+        <div class="trim" id="trim" hidden>
+          <span>Start <b id="t-start"></b> <button data-edge="start" data-by="-1" aria-label="Start 1 second earlier">−1s</button><button data-edge="start" data-by="1" aria-label="Start 1 second later">+1s</button></span>
+          <span>End <b id="t-end"></b> <button data-edge="end" data-by="-1" aria-label="End 1 second earlier">−1s</button><button data-edge="end" data-by="1" aria-label="End 1 second later">+1s</button></span>
+        </div>
+      </div>
+      <div class="side">
+        <ol id="list"></ol>
+        <button class="btn" id="save-all">Save all clips</button>
+      </div>
+    </div>
+  </section>
+</main>
+<footer>Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.<br>This was made with AI</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

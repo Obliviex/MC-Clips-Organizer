@@ -22,14 +22,14 @@
 <link rel="preload" href="fonts/lilita.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/pixel.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=3f185a8f">
+<link rel="stylesheet" href="style.css?v=a04e7fc4">
 <script>document.documentElement.classList.add('js')</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav">
   <a class="logo" href="#top">MC Clips Organizer</a>
-  <nav aria-label="Main"><a href="#features">Features</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="#faq">FAQ</a></nav>
+  <nav aria-label="Main"><a href="#features">Features</a><a href="#themes">Themes</a><a href="#install">Install</a><a href="#faq">FAQ</a><a href="#highlights">Highlight finder</a></nav>
   <a class="btn small" data-download href="#install">Download</a>
 </header>
 
@@ -44,13 +44,17 @@
       <a class="btn" data-download href="#install">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
         Free download for Mac</a>
-      <span class="soon"><a class="pro-btn" href="#pro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5 1-4.7 4.5 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>Pro</a> Coming soon</span>
+      <span class="soon">
+        <span>Coming soon</span>
+        <svg class="gold-arrow" viewBox="0 0 64 46" aria-hidden="true"><defs><linearGradient id="gold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffc83d"/><stop offset=".6" stop-color="#e08e0b"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs><path d="M28 3h8v20h10L32 42 18 23h10z" fill="url(#gold)" stroke="#fff0b8" stroke-width="1.2" stroke-linejoin="round"/><g class="sparkles"><path transform="translate(12 12)" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5z"/><path transform="translate(53 9) scale(.75)" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5z"/><path transform="translate(55 34)" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5z"/><path transform="translate(10 35) scale(.7)" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5z"/><path transform="translate(32 13) scale(.8)" d="M0-5Q.7-.7 5 0 .7.7 0 5-.7.7-5 0-.7-.7 0-5z"/></g></svg>
+        <a class="pro-btn" href="#pro"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2.6 2.9 5.9 6.5 1-4.7 4.5 1.1 6.5L12 17.4l-5.8 3.1 1.1-6.5L2.6 9.5l6.5-1z"/></svg>Pro</a>
+      </span>
     </div>
     <small data-blur>Free. Apple Silicon (M1 or newer), macOS 11 or later. 121 MB.</small>
     <div class="demo" id="demo">
       <div class="window">
-        <video width="1920" height="1200" muted loop playsinline preload="none" poster="img/demo.jpg?v=7fd10130" aria-label="Silent demo of the app: a folder is dropped in and sorted, then clips are searched, music is played, a script is written, a project is opened and the theme is changed.">
-          <source src="img/demo.mp4?v=65108a58" type="video/mp4">
+        <video width="1920" height="1200" muted loop playsinline preload="none" poster="img/demo.jpg?v=5a7ab6c1" aria-label="Silent demo of the app: a folder is dropped in and sorted, then clips are searched, music is played, a script is written, a project is opened, an instant replay is saved as a clip and the theme is changed.">
+          <source src="img/demo.mp4?v=67f3e6ef" type="video/mp4">
         </video>
         <div class="demo-buttons">
           <button data-play aria-label="Play the demo"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M8 5v14l11-7z"/><path class="i-pause" d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg></button>
@@ -59,11 +63,12 @@
       </div>
       <div class="chapters" role="group" aria-label="Jump to a part of the demo">
         <button data-at="0">Drop it in</button>
-        <button data-at="8.1">Find it</button>
-        <button data-at="15.8">Hear it</button>
-        <button data-at="24.1">Write it</button>
-        <button data-at="31.4">Plan it</button>
-        <button data-at="36.3">Style it</button>
+        <button data-at="6.4">Find it</button>
+        <button data-at="13.8">Hear it</button>
+        <button data-at="21.1">Write it</button>
+        <button data-at="27.5">Plan it</button>
+        <button data-at="32.1">Clip it</button>
+        <button data-at="43.7">Style it</button>
       </div>
     </div>
   </section>
@@ -124,6 +129,18 @@
         <p data-blur>For Java Edition. Needs macOS 14 or later.</p>
       </div>
       <figure class="window"><img src="img/replay.jpg" width="1920" height="1200" loading="lazy" alt="The instant replay page while Minecraft is being recorded, with the shortcut, clip length and quality settings"></figure>
+    </div>
+  </section>
+
+  <section id="highlights">
+    <div class="row">
+      <div>
+        <h2 data-blur>Find the best bits of a long recording.</h2>
+        <p data-blur>Highlight finder listens to your gameplay for the moments that get loud, like shouting, laughing and explosions. Watch each one, adjust where it starts and ends, and save it as a clip in full quality.</p>
+        <p data-blur>It's free and runs in your browser, and your video is never uploaded. Works with MP4 and MOV files.</p>
+        <p data-blur><a class="btn" href="highlights/">Open Highlight finder</a></p>
+      </div>
+      <figure class="window"><img src="img/highlights.jpg" width="1280" height="800" loading="lazy" alt="Highlight finder with a blocky landscape video, three loud moments marked on its sound wave and a list of clips to save"></figure>
     </div>
   </section>
 
