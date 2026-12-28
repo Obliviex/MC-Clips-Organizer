@@ -1,6 +1,6 @@
 {
   "name": "mc-content-hub",
-  "version": "1.5.1",
+  "version": "1.6.0",
   "description": "Local desktop app for organizing Minecraft clips, thumbnails, music, and SFX",
   "main": "./out/main/index.js",
   "author": "",
@@ -10,10 +10,11 @@
     "dev": "env -u ELECTRON_RUN_AS_NODE electron-vite dev",
     "build": "electron-vite build",
     "start": "env -u ELECTRON_RUN_AS_NODE electron-vite preview",
-    "dist": "test -x vendor/ffmpeg/ffmpeg || npm run ffmpeg; npm run build && electron-builder",
+    "dist": "test -x vendor/ffmpeg/ffmpeg || npm run ffmpeg; npm run replay && npm run build && electron-builder",
     "seed": "ELECTRON_RUN_AS_NODE=1 electron scripts/seed.mjs",
     "postinstall": "electron-builder install-app-deps",
-    "ffmpeg": "scripts/build-ffmpeg.sh"
+    "ffmpeg": "scripts/build-ffmpeg.sh",
+    "replay": "scripts/build-replay.sh"
   },
   "dependencies": {
     "@fontsource-variable/bricolage-grotesque": "^5.3.2",
@@ -67,8 +68,15 @@
         {
           "from": "vendor/ffmpeg",
           "to": "ffmpeg"
+        },
+        {
+          "from": "vendor/replay",
+          "to": "replay"
         }
       ],
+      "extendInfo": {
+        "NSMicrophoneUsageDescription": "Your voice is added to the clips you save with instant replay."
+      },
       "icon": "resources/icon.icns"
     },
     "win": {

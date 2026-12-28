@@ -6,6 +6,7 @@ import { initDb } from './db.mjs'
 import { addFiles, fillDurations, typeForFile, probeDuration, MEDIA_EXTENSIONS } from './scan.js'
 import { registerMediaProtocol, clearMediaCache } from './media.js'
 import { registerUpdateIpc } from './update.js'
+import { startReplay } from './replay.js'
 import { startPro } from '@pro/main.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -27,6 +28,7 @@ protocol.registerSchemesAsPrivileged([
 let db
 let cacheDir
 let pro
+let replay
 
 // electron-vite emits the preload as .mjs in ESM projects
 const preloadPath = ['index.mjs', 'index.js']
@@ -67,6 +69,25 @@ const ASSET_SELECT = `SELECT a.*, m.artist, m.license, m.credit_text, m.needs_cr
 // Flag rows whose file no longer exists on disk.
 const markAvailable = (row) => ({ ...row, available: fs.existsSync(row.path) })
 const withAvailability = (rows) => rows.map(markAvailable)
+
+// A clip saved by instant replay goes straight into the library, tagged.
+async function addReplay(file) {
+  const result = await addFiles(db, [file])
+  tagAssets(result.ids, 'replay')
+  pro.added()
+  BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('hub:library-changed', result))
+}
+
+function tagAssets(ids, name) {
+  const tag = String(name || '').trim().toLowerCase().slice(0, 40)
+  if (!tag || !Array.isArray(ids)) return
+  db.transaction(() => {
+    db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)').run(tag)
+    const { id: tagId } = db.prepare('SELECT id FROM tags WHERE name = ?').get(tag)
+    const link = db.prepare('INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)')
+    for (const id of ids) link.run(id, tagId)
+  })()
+}
 
 function registerIpc() {
   ipcMain.handle('hub:pick-folder', async () => {
@@ -147,16 +168,7 @@ function registerIpc() {
     })()
   })
 
-  ipcMain.handle('hub:tag-assets', (_e, ids, name) => {
-    const tag = String(name || '').trim().toLowerCase().slice(0, 40)
-    if (!tag || !Array.isArray(ids)) return
-    db.transaction(() => {
-      db.prepare('INSERT OR IGNORE INTO tags (name) VALUES (?)').run(tag)
-      const { id: tagId } = db.prepare('SELECT id FROM tags WHERE name = ?').get(tag)
-      const link = db.prepare('INSERT OR IGNORE INTO asset_tags (asset_id, tag_id) VALUES (?, ?)')
-      for (const id of ids) link.run(id, tagId)
-    })()
-  })
+  ipcMain.handle('hub:tag-assets', (_e, ids, name) => tagAssets(ids, name))
 
   ipcMain.handle('hub:untag-asset', (_e, id, name) => {
     db.prepare(
@@ -373,6 +385,7 @@ app.whenReady().then(() => {
   registerIpc()
   registerUpdateIpc()
   pro = startPro({ db })
+  replay = startReplay({ onClip: addReplay })
   createWindow()
   fillDurations(db).then((n) => {
     if (n) BrowserWindow.getAllWindows().forEach((w) => w.webContents.send('hub:library-changed'))
@@ -383,7 +396,7 @@ app.whenReady().then(() => {
   })
 })
 
-app.on('will-quit', () => pro?.stop())
+app.on('will-quit', () => { replay?.stop(); pro?.stop() })
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()

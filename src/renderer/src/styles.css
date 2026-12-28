@@ -367,6 +367,22 @@ h1 { font-size: calc(clamp(32px, 3.6vw, 52px) * var(--size)); font-weight: calc(
 
 .licenses { margin-top: 14px; }
 
+/* ---- instant replay ---- */
+.replay { max-width: 900px; }
+.replay section + section { margin-top: 34px; }
+.replay h2 { font-size: calc(18px * var(--size)); font-weight: calc(400 + 350 * var(--weight) + var(--bold)); margin-bottom: 14px; }
+.replay-now { display: flex; align-items: center; gap: 16px; padding: 18px 22px; border-radius: 18px; background: var(--glass); box-shadow: var(--glass-edge); }
+.replay-now > div { display: grid; gap: 2px; margin-right: auto; }
+.replay-now > div span { color: var(--ink-2); }
+.replay-now .dot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ink-3); }
+.replay-now.recording .dot { background: #ff4d55; box-shadow: 0 0 0 5px rgb(255 77 85 / .22); }
+.replay-now.waiting .dot { background: var(--accent); }
+.replay-rows { border-radius: 18px; background: var(--glass); box-shadow: var(--glass-edge); }
+.replay-row { display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 62px; padding: 10px 22px; font-weight: calc(400 + 200 * var(--weight) + var(--bold)); }
+.replay-row + .replay-row { border-top: 1px solid var(--line); }
+.replay-row small { display: block; font-size: calc(13px * var(--size)); font-weight: calc(400 + var(--bold)); color: var(--ink-3); }
+.replay .quiet { margin-top: 14px; }
+
 /* ---- update ---- */
 .btn.update-btn { background: var(--accent-soft); border-color: var(--accent-hi); }
 .update { width: min(480px, 100%); padding: 26px; display: flex; flex-direction: column; gap: 14px; overflow-y: auto; }

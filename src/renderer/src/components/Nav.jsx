@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowDownToLine, Search, Plus, FolderPlus, FilePlus, Minus, RotateCw, Square, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 
-const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects'], ['appearance', 'Appearance']]
+const PAGES = [['library', 'Library'], ['scripts', 'Scripts'], ['projects', 'Projects'], ['replay', 'Replay'], ['appearance', 'Appearance']]
 const mac = window.api.platform === 'darwin'
 
 export default function Nav({ page, go, onSearch, onAddFiles, onAddFolder, extras, update, updateReady, onUpdate }) {

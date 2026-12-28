@@ -54,6 +54,18 @@ contextBridge.exposeInMainWorld('api', {
     return () => ipcRenderer.removeListener('update:progress', fn)
   },
 
+  getReplay: () => ipcRenderer.invoke('replay:get'),
+  setReplay: (patch) => ipcRenderer.invoke('replay:set', patch),
+  saveReplay: () => ipcRenderer.invoke('replay:save'),
+  retryReplay: () => ipcRenderer.invoke('replay:retry'),
+  openReplayPermission: () => ipcRenderer.invoke('replay:permission'),
+  openReplayFolder: () => ipcRenderer.invoke('replay:folder'),
+  onReplayChanged: (cb) => {
+    const fn = (_e, r) => cb(r)
+    ipcRenderer.on('replay:changed', fn)
+    return () => ipcRenderer.removeListener('replay:changed', fn)
+  },
+
   ...proApi(ipcRenderer),
 
   platform: process.platform,

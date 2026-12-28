@@ -21,6 +21,13 @@ npm install        # also runs electron-builder install-app-deps (rebuilds
                    # better-sqlite3 against Electron's Node)
 ```
 
+## Instant replay
+
+`native/replay.swift` is a small macOS 14+ recorder that the app runs as a helper.
+Build it with `npm run replay` (`npm run dist` does it for you). It keeps the last
+seconds of the Minecraft window in memory, using ScreenCaptureKit and the hardware
+encoder, and writes a clip to `~/Movies/MC Clips Replays` when the shortcut is pressed.
+
 ## Develop
 
 ```sh
@@ -54,11 +61,14 @@ src/
     index.js  app lifecycle, BrowserWindow, IPC handlers
     db.js     better-sqlite3 schema + connection (userData/hub.db)
     scan.js   recursive folder scan + ffprobe duration probing
+    replay.js instant replay: settings, shortcut, runs the native recorder
   preload/    contextBridge → window.api (contextIsolation on,
               nodeIntegration off)
   free/       stand-ins for the paid features, which aren't in this repository;
               building this code gives you the free app
   renderer/   React UI; calls window.api.* over IPC
+native/
+  replay.swift  the instant replay recorder
 scripts/
   seed.mjs    fake rows for testing
 ```

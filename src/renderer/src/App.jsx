@@ -6,6 +6,7 @@ import Scripts from './components/Scripts.jsx'
 import Projects from './components/Projects.jsx'
 import Inspector from './components/Inspector.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
+import Replay from './components/Replay.jsx'
 import Appearance from './components/Appearance.jsx'
 import Update from './components/Update.jsx'
 import Player from './components/Player.jsx'
@@ -211,6 +212,7 @@ export default function App() {
         {route.page === 'library' && <Library {...shared} view={view} setView={setView} />}
         {route.page === 'scripts' && <Scripts {...shared} openId={route.id} tool={pro.script} />}
         {route.page === 'projects' && <Projects {...shared} openId={route.id} go={go} />}
+        {route.page === 'replay' && <Replay notify={notify} />}
           {route.page === 'appearance' && <Appearance value={appearance} onChange={changeAppearance} userFonts={userFonts} setUserFonts={setUserFonts}
             notify={notify} version={version} checkUpdate={checkUpdate} onUpdate={() => setUpdating('offer')} pro={pro.settings} />}
         </motion.div>
