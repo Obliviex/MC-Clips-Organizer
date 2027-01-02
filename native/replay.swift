@@ -11,6 +11,7 @@ import AppKit
 import AVFoundation
 import ScreenCaptureKit
 import UniformTypeIdentifiers
+import VideoToolbox
 
 let work = DispatchQueue(label: "replay", qos: .utility)
 
@@ -89,8 +90,8 @@ final class Ring: NSObject, AVAssetWriterDelegate {
   }
 
   func stop() {
-    writer.delegate = nil
-    writer.cancelWriting()
+    // The delegate can't be taken away while writing: that throws, and ends the recorder.
+    if writer.status == .writing { writer.cancelWriting() }
   }
 }
 
@@ -117,7 +118,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
   func start(_ filter: SCContentFilter) async throws {
     let scale = CGFloat(filter.pointPixelScale)
     let full = CGSize(width: filter.contentRect.width * scale, height: filter.contentRect.height * scale)
-    // never enlarge; H.264 wants even sizes
+    // never enlarge; the encoder wants even sizes
     let shrink = min(1, CGFloat(settings.height) / full.height)
     size = CGSize(width: (full.width * shrink / 2).rounded(.down) * 2, height: (full.height * shrink / 2).rounded(.down) * 2)
 
@@ -128,7 +129,7 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     c.pixelFormat = kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange // what the encoder takes, so nothing is converted
     c.colorSpaceName = CGColorSpace.itur_709
     c.colorMatrix = CGDisplayStream.yCbCrMatrix_ITU_R_709_2
-    c.queueDepth = 6
+    c.queueDepth = settings.fps > 60 ? 8 : 6
     c.showsCursor = settings.target == "screen"
     c.capturesAudio = true
     c.sampleRate = 48000
@@ -137,9 +138,11 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     if #available(macOS 14.0, *) { c.ignoreShadowsSingleWindow = true }
     if #available(macOS 15.0, *), settings.mic { c.captureMicrophone = true }
 
-    let pixels = Double(size.width * size.height) * Double(settings.fps)
+    // Above 1440p or 60 fps, HEVC: half the memory, and H.264 can't go that far.
+    let hevc = size.height > 1440 || settings.fps > 60
+    let pixels = Double(size.width * size.height) * Double(min(settings.fps, 60)) * (Double(max(settings.fps, 60)) / 60).squareRoot()
     video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-      AVVideoCodecKey: AVVideoCodecType.h264,
+      AVVideoCodecKey: hevc ? AVVideoCodecType.hevc : .h264,
       AVVideoWidthKey: c.width, AVVideoHeightKey: c.height,
       AVVideoColorPropertiesKey: [
         AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
@@ -147,8 +150,8 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2
       ],
       AVVideoCompressionPropertiesKey: [
-        AVVideoAverageBitRateKey: Int(pixels * 0.13), // about 16 Mbit/s for 1080p60
-        AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+        AVVideoAverageBitRateKey: Int(pixels * (hevc ? 0.08 : 0.13)), // about 16 Mbit/s for 1080p60, 40 for 4K60
+        AVVideoProfileLevelKey: hevc ? kVTProfileLevel_HEVC_Main_AutoLevel as String : AVVideoProfileLevelH264HighAutoLevel,
         AVVideoMaxKeyFrameIntervalDurationKey: 1,
         AVVideoExpectedSourceFrameRateKey: settings.fps,
         AVVideoAllowFrameReorderingKey: false
@@ -313,11 +316,51 @@ func join(_ sources: [(URL, CMTime)], zero: CMTime, to out: URL) async throws {
 
 // MARK: - Finding the game
 
-/// Java Edition, whichever launcher or modpack it came from, runs as "java".
+/// What the game is started with. Every launcher has to pass these on, so clients
+/// we've never heard of are found too.
+let gameArguments = ["--accesstoken", "--gamedir", "--assetsdir", "--assetindex"]
+/// Starters that hide those arguments, or use their own.
+let gameStarters = ["net.minecraft.client", "net.minecraft.launchwrapper", "net.fabricmc.loader", "org.quiltmc.loader",
+                    "cpw.mods.bootstraplauncher", "com.modrinth.theseus.minecraftlaunch", "com.moonsworth.lunar",
+                    "org.prismlauncher.entrypoint", "org.multimc.entrypoint", "org.polymc.entrypoint"]
+/// For a Java program that shows neither: its window title or folder gives it away.
+let gameNames = ["minecraft", "lunar", "modrinth", "curseforge", "badlion", "feather", "labymod", "prism", "multimc",
+                 "polymc", "atlauncher", "gdlauncher", "technic", "ftb", "hmcl", "salwyrr", "essential"]
+
+/// The program behind a process and the arguments it was started with.
+func commandLine(_ pid: pid_t) -> (path: String, arguments: [String])? {
+  var mib = [CTL_KERN, KERN_PROCARGS2, pid], size = 0
+  guard sysctl(&mib, 3, nil, &size, nil, 0) == 0, size > 4 else { return nil }
+  var raw = [UInt8](repeating: 0, count: size)
+  guard sysctl(&mib, 3, &raw, &size, nil, 0) == 0, size > 4 else { return nil }
+  // a count, the path, some zeros, then the arguments; the environment after them isn't read
+  let count = Int(raw.withUnsafeBytes { $0.loadUnaligned(as: Int32.self) })
+  let text = raw[4..<size]
+  guard count >= 0, let end = text.firstIndex(of: 0), let first = text[end...].firstIndex(where: { $0 != 0 }) else { return nil }
+  let arguments = text[first...].split(separator: 0, maxSplits: count, omittingEmptySubsequences: false).prefix(count)
+  return (String(decoding: text[..<end], as: UTF8.self), arguments.map { String(decoding: $0, as: UTF8.self) })
+}
+
+/// Is this Minecraft, whichever launcher, client or modpack it came from?
+func isGame(path: String, arguments: [String], title: String) -> Bool {
+  let program = (path as NSString).lastPathComponent.lowercased()
+  if program.hasPrefix("mcpelauncher-client") { return true } // Bedrock
+  let args = arguments.dropFirst().map { $0.lowercased() }
+  if args.filter({ a in gameArguments.contains { a == $0 || a.hasPrefix($0 + "=") } }).count >= 2 { return true }
+  guard program.hasPrefix("java") || program.hasPrefix("zulu") else { return false }
+  if args.contains(where: { a in gameStarters.contains { a.hasPrefix($0) } }) { return true }
+  // Some launchers are Java programs themselves, and so is the server.
+  let title = title.lowercased()
+  if title.contains("launcher") || title == "minecraft server" { return false }
+  let place = title + " " + path.lowercased()
+  return gameNames.contains { place.contains($0) }
+}
+
+/// Any window level: a full-screen game sits above the normal ones.
 func isGame(_ w: SCWindow) -> Bool {
-  guard let app = w.owningApplication, w.windowLayer == 0, w.frame.width >= 400, w.frame.height >= 300,
-        let exe = NSRunningApplication(processIdentifier: app.processID)?.executableURL?.lastPathComponent.lowercased() else { return false }
-  return exe.hasPrefix("java") && !(w.title ?? "").lowercased().contains("launcher")
+  guard let app = w.owningApplication, w.frame.width >= 400, w.frame.height >= 300,
+        let c = commandLine(app.processID) else { return false }
+  return isGame(path: c.path, arguments: c.arguments, title: w.title ?? "")
 }
 
 // MARK: - Control

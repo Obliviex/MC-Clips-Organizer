@@ -20,7 +20,9 @@ const STATES = {
 
 // Compressed video plus sound, see the bit rate in native/replay.swift.
 const memory = ({ seconds, height, fps }) => {
-  const mb = (seconds + 4) * (height * height * 16 / 9 * fps * 0.13 + 192e3) / 8e6
+  const perPixel = height > 1440 || fps > 60 ? 0.08 : 0.13
+  const frames = Math.min(fps, 60) * Math.sqrt(Math.max(fps, 60) / 60)
+  const mb = (seconds + 4) * (height * height * 16 / 9 * frames * perPixel + 192e3) / 8e6
   return mb >= 1000 ? `${(mb / 1000).toFixed(1)} GB` : `${Math.round(mb / 10) * 10} MB`
 }
 
@@ -105,14 +107,14 @@ export default function Replay({ notify }) {
         <section>
           <h2>Recording</h2>
           <div className="replay-rows">
-            <Row label="Record" hint={s.target === 'game' ? 'Java Edition. Nothing else on your screen gets in the clip.' : 'Everything on your main screen, all the time'}>
+            <Row label="Record" hint={s.target === 'game' ? 'Java Edition, from any launcher or client. Nothing else on your screen gets in the clip.' : 'Everything on your main screen, all the time'}>
               <select value={s.target} onChange={(e) => set({ target: e.target.value })}><option value="game">Only Minecraft</option><option value="screen">Whole screen</option></select>
             </Row>
-            <Row label="Quality" hint="Lower is lighter on your Mac">
-              <select value={s.height} onChange={pick('height')}>{[720, 1080, 1440].map((n) => <option key={n} value={n}>{n}p</option>)}</select>
+            <Row label="Quality" hint={s.height === 2160 ? 'For real 4K, play in full screen on a 4K or larger display' : 'Lower is lighter on your Mac'}>
+              <select value={s.height} onChange={pick('height')}>{[720, 1080, 1440, 2160].map((n) => <option key={n} value={n}>{n === 2160 ? '4K' : `${n}p`}</option>)}</select>
             </Row>
-            <Row label="Frame rate of the clip">
-              <select value={s.fps} onChange={pick('fps')}>{[60, 30].map((n) => <option key={n} value={n}>{n} fps</option>)}</select>
+            <Row label="Frame rate of the clip" hint={s.fps > 60 ? `Up to ${s.fps}, if your game, screen and Mac can keep up${s.height === 2160 ? '. 4K often stays near 60' : ''}` : null}>
+              <select value={s.fps} onChange={pick('fps')}>{[240, 120, 60, 30].map((n) => <option key={n} value={n}>{n} fps</option>)}</select>
             </Row>
             <Row label="Record my microphone" hint={r.micSupported ? 'Mixed with the game sound' : 'Needs macOS 15 or newer'}>
               <span className="switch"><input type="checkbox" disabled={!r.micSupported} checked={s.mic} onChange={(e) => set({ mic: e.target.checked })} /></span>

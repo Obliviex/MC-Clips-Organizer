@@ -15,9 +15,11 @@ const supported = major >= 14 && process.arch === 'arm64'
 const micSupported = major >= 15
 
 const DEFAULTS = { on: false, seconds: 30, height: 1080, fps: 60, mic: false, sound: true, target: 'game', key: 'Alt+R' }
+// To make 4K part of Pro: leave 2160 out of `height` here unless Pro is active,
+// and show the lock on its option in Replay.jsx.
 const ALLOWED = {
   on: [true, false], mic: [true, false], sound: [true, false],
-  seconds: [15, 30, 60, 120, 300], height: [720, 1080, 1440], fps: [30, 60], target: ['game', 'screen']
+  seconds: [15, 30, 60, 120, 300], height: [720, 1080, 1440, 2160], fps: [30, 60, 120, 240], target: ['game', 'screen']
 }
 
 export function startReplay({ onClip }) {
