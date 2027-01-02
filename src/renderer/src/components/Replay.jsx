@@ -14,7 +14,7 @@ const STATES = {
   off: ['Off', 'Turn it on, then just play.'],
   waiting: ['Waiting for Minecraft', 'Recording starts by itself when the game opens.'],
   recording: ['Recording', null],
-  permission: ['Needs your permission', 'macOS has to allow screen recording first.'],
+  permission: ['Needs your permission', 'Allow screen recording for this app. macOS asks again after each update.'],
   error: ['Not recording', 'Something went wrong.']
 }
 

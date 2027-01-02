@@ -1,7 +1,7 @@
 // Instant replay: runs the native recorder (native/replay.swift), owns its
 // settings and shortcut, and puts saved clips in the library.
 import { app, BrowserWindow, globalShortcut, ipcMain, shell, systemPreferences } from 'electron'
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
@@ -13,6 +13,15 @@ const helper = app.isPackaged
 const major = process.platform === 'darwin' ? parseInt(process.getSystemVersion(), 10) : 0
 const supported = major >= 14 && process.arch === 'arm64'
 const micSupported = major >= 15
+
+// macOS ties these permissions to one exact build, because the app has no Apple
+// certificate. After an update the old entry still looks switched on in System
+// Settings but no longer counts, so it has to go before macOS will ask again.
+const forgetPermission = (service) => new Promise((done) =>
+  execFile('/usr/bin/tccutil', ['reset', service, 'com.example.mccontenthub'], (e) => {
+    if (e) console.error('[replay]', e.message)
+    done()
+  }))
 
 const DEFAULTS = { on: false, seconds: 30, height: 1080, fps: 60, mic: false, sound: true, target: 'game', key: 'Alt+R' }
 // To make 4K part of Pro: leave 2160 out of `height` here unless Pro is active,
@@ -53,9 +62,25 @@ export function startReplay({ onClip }) {
   }
 
   const onEvent = async (e) => {
-    if (e.event === 'status') setState(e.state, e.message)
+    if (e.event === 'status') {
+      if (e.state === 'permission' && !cleared()) return renew()
+      setState(e.state, e.message)
+    }
     else if (e.event === 'failed') { message = e.message; tell() }
     else if (e.event === 'saved') { message = null; await onClip(e.path) }
+  }
+
+  // Once per version: after that, a missing permission is the person's own choice.
+  const cleared = () => !app.isPackaged || settings.clearedFor === app.getVersion()
+  async function renew() {
+    settings = { ...settings, clearedFor: app.getVersion() }
+    fs.writeFileSync(file, JSON.stringify(settings))
+    await forgetPermission('ScreenCapture')
+    if (settings.mic) {
+      await forgetPermission('Microphone')
+      await systemPreferences.askForMediaAccess('microphone')
+    }
+    start()
   }
 
   function stop() {
@@ -79,7 +104,7 @@ export function startReplay({ onClip }) {
       if (child !== c) return
       try { onEvent(JSON.parse(line)).catch((e) => console.error('[replay]', e)) } catch {}
     })
-    send({ cmd: 'start', ...settings, mic: settings.mic && micSupported, folder })
+    send({ cmd: 'start', ...settings, mic: settings.mic && micSupported, folder, ask: cleared() })
     tell()
   }
 

@@ -26,7 +26,7 @@ func emit(_ event: String, _ fields: [String: Any] = [:]) {
 func now() -> CMTime { CMClockGetTime(CMClockGetHostTimeClock()) }
 
 struct Settings {
-  var seconds = 30.0, height = 1080, fps = 60, mic = false, sound = true, target = "game"
+  var seconds = 30.0, height = 1080, fps = 60, mic = false, sound = true, target = "game", ask = true
   var folder = NSTemporaryDirectory()
   init(_ o: [String: Any] = [:]) {
     seconds = (o["seconds"] as? NSNumber)?.doubleValue ?? seconds
@@ -35,6 +35,7 @@ struct Settings {
     mic = o["mic"] as? Bool ?? mic
     sound = o["sound"] as? Bool ?? sound
     target = o["target"] as? String ?? target
+    ask = o["ask"] as? Bool ?? ask
     folder = o["folder"] as? String ?? folder
   }
 }
@@ -395,7 +396,7 @@ final class Control {
     drop()
     state = ""
     guard CGPreflightScreenCaptureAccess() else {
-      CGRequestScreenCaptureAccess() // shows the system's own question, once
+      if s.ask { CGRequestScreenCaptureAccess() } // shows the system's own question, once
       return status("permission")
     }
     loop = Task { @MainActor in
